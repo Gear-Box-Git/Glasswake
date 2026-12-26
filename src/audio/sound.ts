@@ -44,3 +44,12 @@ export interface Sound {
   /** Takes effect at once, even before the first key press. Saving them is up to the caller. */
   setVolumes(change: Partial<Volumes>): void;
 }
+
+/** No sound at all, for tests. */
+export const silence: Sound = {
+  handle() {},
+  update() {},
+  menu() {},
+  volumes: DEFAULT_VOLUMES,
+  setVolumes() {},
+};

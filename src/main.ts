@@ -1,6 +1,7 @@
 import type { AppContext, Screen } from './app/screen';
 import { TitleScreen } from './app/title-screen';
 import { WebSound } from './audio/web-sound';
+import { Gamepads } from './input/gamepad';
 import { Keyboard } from './input/keyboard';
 import { Stage } from './render/view';
 import './style.css';
@@ -11,6 +12,7 @@ const app: AppContext = {
   stage,
   keyboard: new Keyboard(window),
   sound: new WebSound(),
+  gamepads: new Gamepads(() => navigator.getGamepads?.() ?? [], window),
   go: (next) => {
     screen = next;
   },
@@ -28,6 +30,7 @@ function frame(now: number): void {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   stage.fit();
+  for (const { action, pad } of app.gamepads.poll(now)) screen.action?.(action, pad);
   screen.frame(dt);
   app.sound.update({
     match: screen.liveMatch ?? null,

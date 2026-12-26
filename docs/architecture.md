@@ -12,7 +12,7 @@ The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` 
 | ------------ | -------------------------------------- | ----------------------------------- |
 | `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts` |
 | `src/ai`     | Computer rivals                        | `controller.ts`                     |
-| `src/input`  | Human players                          | `keyboard.ts`                       |
+| `src/input`  | Human players                          | `keyboard.ts`, `gamepad.ts`         |
 | `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`         |
 | `src/audio`  | Sound and music                        | `sound.ts`, `engine.ts`             |
 | `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`      |
@@ -29,7 +29,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Riders are listed as `Seat`s (`src/app/seats.ts`); a seat makes its own controller. `round.canHit` says whether a wall can crash a rider.
 
-**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Give it a `Seat`. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
+**Gamepads.** `main.ts` polls `Gamepads` once per frame and hands each `MenuAction` to `Screen.action`. A connected gamepad is a `Pad`; `padSeat(pad)` gives it a cycle. A `Pad` ends when it is unplugged, and the seat's `PadPlayer` is what moves on to the next one. `MatchScreen` stops while a player has none. Call `gamepads.hush()` when riding restarts, so a button held in a menu does not pinch. Tests use `tests/fake-gamepad.ts`.
 
 **Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
 

@@ -1,0 +1,95 @@
+import { PLAYERS } from '../src/render/palette';
+import { expect, test } from './game';
+
+const glass = PLAYERS.flatMap((p) => p.glass);
+
+test('opens from disk and shows the title', async ({ game }) => {
+  expect(await game.coverage(['#ffffff'])).toBeGreaterThan(0.005);
+});
+
+test('a match starts and every rider lays a wall', async ({ game }) => {
+  await game.startMatch();
+  const before = await Promise.all(PLAYERS.map((p) => game.coverage(p.glass)));
+  await game.advance(1);
+  for (const [i, p] of PLAYERS.entries())
+    expect(await game.coverage(p.glass), p.name).toBeGreaterThan(before[i]! + 0.0005);
+});
+
+test('steering changes the ride', async ({ game }) => {
+  await game.startMatch(4);
+  await game.advance(0.5);
+  const straight = await game.picture();
+  await game.page.reload();
+  await game.advance(0.1);
+  await game.startMatch(4);
+  await game.hold('KeyD', 0.5);
+  expect(await game.picture()).not.toBe(straight);
+});
+
+test('pausing stops the ride and resuming carries on', async ({ game }) => {
+  await game.startMatch();
+  await game.advance(1);
+  await game.page.keyboard.press('KeyP');
+  await game.advance(0.1);
+  const paused = await game.picture();
+  await game.advance(2);
+  expect(await game.picture()).toBe(paused);
+  await game.page.keyboard.press('KeyP');
+  const before = await game.coverage(glass);
+  await game.advance(0.5);
+  expect(await game.coverage(glass)).toBeGreaterThan(before);
+});
+
+test('losing focus pauses', async ({ game }) => {
+  await game.startMatch();
+  await game.advance(1);
+  await game.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await game.advance(0.1);
+  const paused = await game.picture();
+  await game.advance(1);
+  expect(await game.picture()).toBe(paused);
+});
+
+test('resizing mid-round keeps the walls', async ({ game }) => {
+  const eachWall = async () => {
+    const shares: number[] = [];
+    for (const p of PLAYERS) shares.push(await game.coverage(p.glass));
+    return shares;
+  };
+  await game.startMatch();
+  await game.advance(3);
+  await game.page.keyboard.press('KeyP');
+  await game.advance(0.05);
+  const before = await eachWall();
+  for (const size of [
+    { width: 900, height: 900 },
+    { width: 1920, height: 700 },
+  ]) {
+    await game.page.setViewportSize(size);
+    await game.advance(0.05);
+    // Thinner walls have a larger share of soft edge, which is not counted, so expect some loss.
+    for (const [i, share] of (await eachWall()).entries())
+      expect(share / before[i]!, PLAYERS[i]!.name).toBeGreaterThan(0.5);
+  }
+  // Every wall has been painted afresh by now, so the first size must look just as it did.
+  await game.page.setViewportSize({ width: 1280, height: 720 });
+  await game.advance(0.05);
+  expect(await eachWall()).toEqual(before);
+});
+
+test('a whole match of rivals plays to a result, then starts again', async ({ game }) => {
+  await game.startMatch(0);
+  let last = '';
+  let finished = false;
+  // The result is the only thing that holds still while nobody has paused.
+  for (let i = 0; i < 60 && !finished; i++) {
+    await game.advance(5, 12);
+    const now = await game.picture();
+    finished = now === last;
+    last = now;
+  }
+  expect(finished).toBe(true);
+  await game.page.keyboard.press('Enter');
+  await game.advance(3);
+  expect(await game.picture()).not.toBe(last);
+});

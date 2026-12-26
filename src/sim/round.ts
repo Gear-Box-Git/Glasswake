@@ -104,7 +104,7 @@ export class Round {
     for (const { r, cause } of crashes) {
       if (!cause) continue;
       r.alive = false;
-      this.extendWall(r, true);
+      this.finishWall(r);
       events.push({ type: 'crash', rider: r.id, x: frontX(r), y: frontY(r), cause });
     }
     const left = this.riders.filter((r) => r.alive);
@@ -166,6 +166,12 @@ export class Round {
     this.pens[r.id] = { x: r.x, y: r.y, s: r.travelled };
   }
 
+  /** End the current stretch of wall. One too short to read is cleared away. */
+  private finishWall(r: Rider): void {
+    this.extendWall(r, true);
+    this.walls.clearNewestScrap(r.id);
+  }
+
   private senseGlow(r: Rider, events: GameEvent[]): void {
     const { radius, core, ownGrace } = SIM.glow;
     // Measured from the middle of the cycle, which is what the player sees sitting in the light.
@@ -188,7 +194,7 @@ export class Round {
     const held = this.held[r.id]!;
     if (input.pinch && !held.pinch) {
       if (r.pinchLeft === 0 && r.pinchCooldown === 0) {
-        this.extendWall(r, true);
+        this.finishWall(r);
         r.pinchLeft = SIM.pinch.gap;
         events.push({ type: 'pinchStart', rider: r.id, x: r.x, y: r.y });
       } else events.push({ type: 'pinchRefused', rider: r.id });

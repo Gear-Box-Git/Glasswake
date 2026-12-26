@@ -31,7 +31,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Give it a `Seat`. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
 
-**Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
+**Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks, and starting places for 2, 3 and 4 riders. The helpers in `shapes.ts` keep it balanced. `npm run balance -- 300 kiln-walk` lets rivals ride 300 rounds of each size there and shows which places win. `drawArenaPreview` in `src/render/arena-preview.ts` draws the small map for menus.
 
 **Art.** Colours are in `palette.ts`, one drawing job per file beside it. The colour-blind marks belong in `PLAYERS`, drawn by `cycle.ts`, `wall-layer.ts` and `hud.ts`.
 

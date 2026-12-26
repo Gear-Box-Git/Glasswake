@@ -57,6 +57,9 @@ const lines = new Map(
   ]),
 );
 
+/** Whether a character can be drawn. Lower case is drawn as capitals. */
+export const hasGlyph = (ch: string): boolean => ch === ' ' || lines.has(ch.toUpperCase());
+
 const ADVANCE = 23;
 
 /** Width of a line of text whose capitals are `size` units tall. */

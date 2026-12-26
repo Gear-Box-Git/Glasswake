@@ -81,8 +81,10 @@ export class WallLayer {
     for (; this.drawn < segments.length; this.drawn++) {
       const s = segments[this.drawn]!;
       if (!s.alive) continue;
-      this.paint(s, this.lastEnd[s.owner] === s.s0);
-      this.lastEnd[s.owner] = s.s1;
+      const end = this.lastEnd[s.owner] ?? -1;
+      this.paint(s, end === s.s0);
+      // Pieces left by a cut are older wall, so they must not move the end back.
+      this.lastEnd[s.owner] = Math.max(end, s.s1);
     }
     if (this.repaired === cuts.length) return;
     const runs = PLAYERS.flatMap((_, id) => this.walls.runs(id));

@@ -36,4 +36,4 @@ With a controller, press the bottom face button while setting up a match to join
 
 ## Work on it
 
-`npm run check` runs everything the automated checks run. See [how it fits together](docs/architecture.md) and [the decisions so far](docs/decisions).
+`npm run check` runs the quick checks and `npm run test:browser` plays the game in a real browser. See [how it fits together](docs/architecture.md) and [the decisions so far](docs/decisions).

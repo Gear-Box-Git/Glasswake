@@ -23,7 +23,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 ## Walls
 
-`WallField.segments` only grows. `cuts` gains an area whenever wall is shattered. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints only the area of each new cut.
+`WallField.segments` only grows. `cuts` gains an area whenever wall is shattered or a scrap is cleared. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints only the area of each new cut.
 
 ## Where each part plugs in
 
@@ -40,3 +40,9 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 **Menus and settings.** Each menu is a `MenuScreen`: a title and a list of `MenuItem`s. `MatchSetup` is what the setup screen hands to a match. Choices live in `app.settings`, which saves every change. A new setting is a field in `src/app/settings.ts` and a row in `settings-screen.ts`. The match screen draws its own pause and result menus.
 
 **Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell loads that.
+
+## Tests
+
+`tests/` runs the rules in plain Node. `tests/soak.test.ts` rides whole matches on every listed arena. CI asks it for many more with `SOAK_MATCHES`.
+
+`npm run test:browser` runs `browser-tests/` (the first time, run `npx playwright install chromium`). `game.spec.ts` plays the built page on a clock the test controls. `startMatch` in `game.ts` is the only place that knows how to get from the title to a match, so update it when the menus change. `pictures.spec.ts` compares what is drawn with what the simulation holds, so new art needs no new reference pictures.

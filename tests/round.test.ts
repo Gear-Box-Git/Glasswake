@@ -245,4 +245,21 @@ describe('Break', () => {
     round.step([press({ brk: true })]);
     expect(round.walls.runs(1).filter((r) => r[0]!.s0 < 0)).toHaveLength(0);
   });
+
+  it('leaves no scrap when a rider pinches or crashes right after losing their wall', () => {
+    for (const end of ['pinch', 'crash']) {
+      const round = new Round(field, 2);
+      run(round, 1);
+      const r = round.riders[0]!;
+      round.walls.cutLane(r.x, r.y, Math.PI, 600, SIM.break.halfWidth);
+      run(round, 0.04);
+      expect(round.walls.runs(0), end).toHaveLength(1);
+      const cuts = round.walls.cuts.length;
+      if (end === 'crash') addWall(round, 1, r.x + 70, 900, r.x + 70, 1100);
+      round.step([press({ pinch: end === 'pinch' })]);
+      expect(r.alive).toBe(end === 'pinch');
+      expect(round.walls.runs(0), end).toHaveLength(0);
+      expect(round.walls.cuts).toHaveLength(cuts + 1);
+    }
+  });
 });

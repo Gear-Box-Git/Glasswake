@@ -8,14 +8,14 @@ input / ai  -- RiderInput -->  sim  -- state, GameEvent -->  render, audio
 
 The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` per rider and returns the `GameEvent`s that happened. Drawing and sound read the state and listen to the events. They never change it.
 
-| Folder       | Does                                   | Start at                            |
-| ------------ | -------------------------------------- | ----------------------------------- |
-| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts` |
-| `src/ai`     | Computer rivals                        | `levels.ts`, `rival.ts`, `space.ts` |
-| `src/input`  | Human players                          | `keyboard.ts`, `gamepad.ts`         |
-| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`         |
-| `src/audio`  | Sound and music                        | `sound.ts`, `engine.ts`             |
-| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`      |
+| Folder       | Does                                   | Start at                                      |
+| ------------ | -------------------------------------- | --------------------------------------------- |
+| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts`           |
+| `src/ai`     | Computer rivals                        | `levels.ts`, `rival.ts`, `space.ts`           |
+| `src/input`  | Human players and menu presses         | `keyboard.ts`, `gamepad.ts`, `menu-action.ts` |
+| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`                   |
+| `src/audio`  | Sound and music                        | `sound.ts`, `engine.ts`                       |
+| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`, `menu.ts`     |
 
 ## Coordinates
 

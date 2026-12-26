@@ -266,7 +266,7 @@ export class Rival implements Controller {
     const plan = Math.min(PLAN, foresight);
     const first: Pose[] = [{ x: me.x, y: me.y, heading: me.heading, steer: me.steer }];
     const turned = this.ride(view, first, course, 0, FIRST_CURVE);
-    const steer = first[1]?.wanted ?? 0;
+    const steer = first[1]?.wanted ?? (typeof course === 'number' ? course : 0);
     if (first[1]?.lost) return null;
     if (turned < FIRST_CURVE) return { steer, clear: turned, path: first, own: 0, rival: 0 };
 
@@ -311,7 +311,7 @@ export class Rival implements Controller {
 
   /** Ride on from the end of `path`, adding to it. Returns the time at which it goes wrong. */
   private ride(view: View, path: Pose[], course: Course, from: number, until: number): number {
-    const { round, me, others, canHit, ghosts } = view;
+    const { round, me, others, canHit } = view;
     let { x, y, heading, steer: bars } = path[path.length - 1]!;
     for (let time = from; time < until - 1e-6; time += TICK) {
       this.effort--;
@@ -333,8 +333,7 @@ export class Rival implements Controller {
       if (
         (this.nearEdge(x, y, fx, fy, edgeRoom) &&
           round.arena.distanceToSegment(x, y, fx, fy) < edgeRoom) ||
-        round.walls.touching(x, y, fx, fy, room, canHit) ||
-        ghosts.some((g) => segmentDistance(x, y, fx, fy, g.ax, g.ay, g.bx, g.by) < room) ||
+        nearestKnown(view, x, y, fx, fy, room, canHit) ||
         others.some((o) => inTheWay(o, time + TICK, fx, fy, room)) ||
         crossesItself(path, fx, fy, room)
       )
@@ -358,19 +357,21 @@ export class Rival implements Controller {
 
   /** How to steer to settle beside the nearest wall of a kind, or null if none is near. */
   private steerAlong(
-    { round, me, canHit }: View,
+    view: View,
     course: Course,
     x: number,
     y: number,
     heading: number,
   ): number | null {
-    const { followFrom, followAt } = RIVAL;
+    const { me, canHit } = view;
+    const { followFrom, followAt, followEase, followAngle, followGrip } = RIVAL;
     const own = course === 'own wall';
     const ahead = SIM.rider.length;
     const fx = x + Math.cos(heading) * ahead;
     const fy = y + Math.sin(heading) * ahead;
     const newest = me.travelled - SIM.glow.ownGrace;
-    const wall = round.walls.touching(
+    const wall = nearestKnown(
+      view,
       fx,
       fy,
       fx,
@@ -384,13 +385,14 @@ export class Rival implements Controller {
     if (Math.cos(along - heading) < 0) along += Math.PI;
     // Positive when the wall is on the right.
     const side = (wall.ay - fy) * Math.cos(along) - (wall.ax - fx) * Math.sin(along);
-    const drift = clamp((Math.abs(side) - followAt) / 70, -0.6, 0.6) * Math.sign(side);
-    return clamp(wrapAngle(along + drift - heading) * 2.5, -1, 1);
+    const drift =
+      clamp((Math.abs(side) - followAt) / followEase, -followAngle, followAngle) * Math.sign(side);
+    return clamp(wrapAngle(along + drift - heading) * followGrip, -1, 1);
   }
 
   /** Average strength of the two kinds of glow along a ride. */
   private glowAlong(
-    { round, me, canHit }: View,
+    { round, me, canHit, ghosts }: View,
     path: readonly Pose[],
   ): { own: number; rival: number } {
     const { radius, core, ownGrace } = SIM.glow;
@@ -403,13 +405,15 @@ export class Rival implements Controller {
       const y = p.y + (Math.sin(p.heading) * SIM.rider.length) / 2;
       let ownD: number = radius;
       let rivalD: number = radius;
-      round.walls.near(x, y, x, y, radius, (s) => {
+      const light = (s: WallSegment) => {
         const mine = s.owner === me.id;
         if (mine ? s.s1 >= me.travelled - ownGrace : !canHit(s)) return;
         const d = pointSegmentDistance(x, y, s.ax, s.ay, s.bx, s.by);
         if (mine) ownD = Math.min(ownD, d);
         else rivalD = Math.min(rivalD, d);
-      });
+      };
+      round.walls.near(x, y, x, y, radius, light);
+      ghosts.forEach(light);
       own += Math.min(1, (radius - ownD) / (radius * (1 - core)));
       rival += Math.min(1, (radius - rivalD) / (radius * (1 - core)));
       count++;
@@ -490,12 +494,12 @@ export class Rival implements Controller {
     const { x, y } = front(me);
     const farX = x + Math.cos(me.heading) * reach;
     const farY = y + Math.sin(me.heading) * reach;
-    if (!round.walls.touching(x, y, farX, farY, CRASH, canHit)) return null;
+    if (!nearestKnown(view, x, y, farX, farY, CRASH, canHit)) return null;
     const stays = (s: WallSegment) =>
       canHit(s) && !clipToLane(s.ax, s.ay, s.bx, s.by, x, y, me.heading, reach + runOn, halfWidth);
     const path: Pose[] = [{ x: me.x, y: me.y, heading: me.heading, steer: me.steer }];
     const { foresight } = this.skill;
-    const clear = this.ride({ ...view, canHit: stays, ghosts: [] }, path, 0, 0, foresight);
+    const clear = this.ride({ ...view, canHit: stays }, path, 0, 0, foresight);
     const ride: Ride = { steer: 0, clear, path, own: 0, rival: 0 };
     return (
       this.spaceAfter(me, others, ride, me.pinchLeft, true) -
@@ -503,6 +507,30 @@ export class Rival implements Controller {
       (foresight - clear) * RIVAL.danger
     );
   }
+}
+
+/** The nearest wall to a line, as far as a rival knows: one that just fell may still count. */
+function nearestKnown(
+  { round, ghosts }: View,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  max: number,
+  accept: (s: WallSegment) => boolean,
+): WallSegment | null {
+  let found = round.walls.touching(ax, ay, bx, by, max, accept);
+  if (ghosts.length === 0) return found;
+  const away = (s: WallSegment) => segmentDistance(ax, ay, bx, by, s.ax, s.ay, s.bx, s.by);
+  let best = found ? away(found) : max;
+  for (const g of ghosts) {
+    const d = accept(g) ? away(g) : Infinity;
+    if (d < best) {
+      best = d;
+      found = g;
+    }
+  }
+  return found;
 }
 
 function front({ x, y, heading }: { x: number; y: number; heading: number }) {

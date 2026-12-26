@@ -20,7 +20,7 @@ const level = (id: RivalLevel['id'], name: string, about: string): RivalLevel =>
 /** Every difficulty level, easiest first. */
 export const RIVAL_LEVELS: readonly RivalLevel[] = [
   level('apprentice', 'Apprentice', 'Keeps its distance and never picks a fight'),
-  level('glazier', 'Glazier', 'Races its own glow and smashes through walls'),
+  level('glazier', 'Glazier', 'Rides beside walls for speed and hunts in short bursts'),
   level('master', 'Master', 'Reads the whole floor and boxes you in'),
 ];
 

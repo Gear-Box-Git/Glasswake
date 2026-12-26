@@ -106,6 +106,10 @@ export const RIVAL = {
   /** Following a wall: how near it must be to start, and how far from it to ride. */
   followFrom: 130,
   followAt: 30,
+  /** How gently it closes in, the sharpest angle it does so at, and how firmly it steers. */
+  followEase: 70,
+  followAngle: 0.6,
+  followGrip: 2.5,
 } as const;
 
 /** How one difficulty level of computer rival rides. Times are seconds and distances arena units. */

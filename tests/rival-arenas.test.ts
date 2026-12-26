@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Round } from '../src/sim/round';
-import { EVERY_ARENA, four, rideRound, steps } from './rivals';
+import { EVERY_ARENA, four, steps } from './rivals';
 
 // Whole rounds take a while on a slow machine.
 vi.setConfig({ testTimeout: 30_000 });

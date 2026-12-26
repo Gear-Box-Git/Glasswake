@@ -1,4 +1,7 @@
 import type { Controller } from '../ai/controller';
+import type { Pad } from '../input/gamepad';
+import type { MenuAction } from '../input/menu-action';
+import { type PadPlayer, returnPads, rumble } from '../input/pad-player';
 import { drawPanel } from '../render/hud';
 import { drawText, textWidth } from '../render/lettering';
 import { COLOURS, PLAYERS } from '../render/palette';
@@ -27,6 +30,14 @@ export class MatchScreen implements Screen {
   private readonly humans: number[];
   private owed = 0;
   private paused = false;
+  /** Who rides each cycle with a gamepad. */
+  private readonly padPlayers: (PadPlayer | undefined)[];
+  /** Stopped until a lost gamepad is back. */
+  private waiting = false;
+  /** Players whose gamepad stays lost, because someone chose to ride on without it. */
+  private readonly excused = new Set<PadPlayer>();
+  /** Seconds until riding on, once every lost gamepad is back. */
+  private rejoin = 0;
 
   constructor(
     private readonly app: AppContext,
@@ -36,13 +47,18 @@ export class MatchScreen implements Screen {
     const { arena, seats, target } = setup;
     this.match = new Match({ arena, riders: seats.length, seed, target });
     this.humans = seats.flatMap((seat, i) => (seat.human ? [i] : []));
+    this.padPlayers = seats.map((seat) => seat.pad);
     this.controllers = seats.map((seat, i) => seat.createController(seed + i));
     this.renderer = new MatchRenderer(app.stage, this.match, this.humans);
   }
 
   /** The match being ridden, or null while paused. */
   get liveMatch(): Match | null {
-    return this.paused ? null : this.match;
+    return this.stopped ? null : this.match;
+  }
+
+  private get stopped(): boolean {
+    return this.paused || this.waiting || this.rejoin > 0;
   }
 
   key(code: string): void {
@@ -50,14 +66,58 @@ export class MatchScreen implements Screen {
     if (match.phase === 'matchOver') {
       if (code === 'Enter') app.go(new MatchScreen(app, this.setup));
       if (code === 'Escape') app.go(new TitleScreen(app));
-    } else if (code === 'Escape' || code === 'KeyP') this.setPaused(!this.paused);
-    else if (this.paused && code === 'KeyQ') app.go(new TitleScreen(app));
+    } else if (code === 'Escape' || code === 'KeyP') this.togglePause();
+    else if ((this.paused || this.waiting) && code === 'KeyQ') app.go(new TitleScreen(app));
+  }
+
+  action(action: MenuAction, pad?: Pad): void {
+    const { app, match } = this;
+    // The press that hands a player their gamepad back means only that.
+    if (pad && this.watchPads().includes(pad)) return;
+    if (match.phase === 'matchOver') {
+      if (action === 'accept') app.go(new MatchScreen(app, this.setup));
+      if (action === 'back') app.go(new TitleScreen(app));
+    } else if (action === 'pause') this.togglePause();
+    else if (this.paused && action === 'back') app.go(new TitleScreen(app));
+  }
+
+  private togglePause(): void {
+    this.setPaused(!(this.paused || this.waiting));
+  }
+
+  /** Stop for a lost gamepad and carry on when it is back. Returns the gamepads just handed out. */
+  private watchPads(): Pad[] {
+    const players = this.padPlayers.filter((p) => p !== undefined);
+    const given = returnPads(players, this.app.gamepads.pads);
+    for (const p of players) if (!p.lost) this.excused.delete(p);
+    if (this.match.phase === 'matchOver') return given;
+    const waiting = this.lostPlayer !== undefined;
+    if (this.waiting && !waiting && !this.paused) this.rejoin = SIM.match.rejoin;
+    if (waiting) this.rejoin = 0;
+    this.waiting = waiting;
+    return given;
+  }
+
+  /** The first rider whose lost gamepad the match is waiting for. */
+  private get lostPlayer(): number | undefined {
+    const i = this.padPlayers.findIndex((p) => p?.lost && !this.excused.has(p));
+    return i < 0 ? undefined : i;
   }
 
   private setPaused(paused: boolean): void {
     this.paused = paused;
-    // Keys tapped while paused are not meant for the ride.
+    this.rejoin = 0;
+    if (!paused) {
+      this.waiting = false;
+      for (const p of this.padPlayers) if (p?.lost) this.excused.add(p);
+    }
+    this.dropPresses();
+  }
+
+  /** Buttons pressed while stopped are not meant for the ride. */
+  private dropPresses(): void {
     this.app.keyboard.endStep();
+    this.app.gamepads.hush();
   }
 
   blur(): void {
@@ -66,26 +126,45 @@ export class MatchScreen implements Screen {
 
   frame(dt: number): void {
     const { match } = this;
-    if (!this.paused) {
+    this.watchPads();
+    if (this.rejoin > 0) {
+      this.rejoin = Math.max(0, this.rejoin - dt);
+      if (this.rejoin === 0) this.dropPresses();
+    } else if (!this.stopped) {
       this.owed += dt;
       for (; this.owed >= SIM.dt; this.owed -= SIM.dt) {
         const riding = match.phase === 'riding';
         const inputs = riding ? this.controllers.map((c, i) => c.think(match.round, i)) : [];
         const events = match.step(inputs);
         this.app.keyboard.endStep();
+        this.app.gamepads.endStep();
         this.renderer.handle(events);
+        rumble(events, this.padPlayers);
         this.app.sound.handle(events);
       }
     }
-    const moving = match.phase === 'riding' && !this.paused;
-    this.renderer.draw(moving ? this.owed / SIM.dt : 1, this.paused ? 0 : dt);
+    const moving = match.phase === 'riding' && !this.stopped;
+    this.renderer.draw(moving ? this.owed / SIM.dt : 1, this.stopped ? 0 : dt);
     this.drawMessage();
   }
 
   private drawMessage(): void {
     const { match } = this;
+    const lost = this.lostPlayer;
+    if (this.waiting && lost !== undefined) {
+      const { name, colour } = PLAYERS[lost]!;
+      const help = 'PLUG IT IN AND PRESS A BUTTON, OR P TO RIDE ON WITHOUT IT';
+      this.message(`${name}: CONTROLLER LOST`, help, colour);
+      return;
+    }
     if (this.paused) {
-      this.message('PAUSED', 'P TO RIDE ON, Q TO QUIT');
+      const pads = this.padPlayers.some((p) => p);
+      const help = 'P TO RIDE ON, Q TO QUIT';
+      this.message('PAUSED', pads ? 'START OR P TO RIDE ON, RIGHT BUTTON OR Q TO QUIT' : help);
+      return;
+    }
+    if (this.rejoin > 0) {
+      this.rejoinCount();
       return;
     }
     if (match.phase === 'riding') return;
@@ -98,9 +177,17 @@ export class MatchScreen implements Screen {
     const name = winner === null ? '' : PLAYERS[winner]!.name;
     const colour = winner === null ? COLOURS.text : PLAYERS[winner]!.colour;
     if (match.phase === 'matchOver')
-      this.message(`${name} WINS THE MATCH`, 'ENTER TO RIDE AGAIN, ESC FOR TITLE', colour, 110);
+      this.message(`${name} WINS THE MATCH`, 'ENTER OR BOTTOM BUTTON TO RIDE AGAIN', colour, 110);
     else if (winner === null) this.message('DRAW', 'NOBODY SCORES', COLOURS.text, 110);
     else this.message(`${name} WINS THE ROUND`, `FIRST TO ${match.target}`, colour, 110);
+  }
+
+  /** Sits above the arena, so everyone can see the walls they are about to ride between. */
+  private rejoinCount(): void {
+    const { ctx } = this.app.stage;
+    const text = `RIDING ON IN ${Math.ceil((this.rejoin / SIM.match.rejoin) * 3)}`;
+    drawPanel(ctx, 40, 10, textWidth(text, 28) + 48, 56);
+    drawText(ctx, text, 64, 24, { size: 28, colour: COLOURS.text });
   }
 
   /** Results sit near the top, so the crash that decided the round stays in view. */

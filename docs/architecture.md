@@ -14,7 +14,7 @@ The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` 
 | `src/ai`     | Computer rivals                        | `controller.ts`                               |
 | `src/input`  | Human players and menu presses         | `keyboard.ts`, `gamepad.ts`, `menu-action.ts` |
 | `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`                   |
-| `src/audio`  | Sound and music                        | `sound.ts`                                    |
+| `src/audio`  | Sound and music                        | `sound.ts`, `engine.ts`                       |
 | `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`, `menu.ts`     |
 
 ## Coordinates
@@ -35,7 +35,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Art.** Colours and marks are in `palette.ts`, one drawing job per file beside it. `MatchRenderer` takes a `RenderOptions` object (`options.ts`) and reads it every frame. `MatchScreen` copies the settings into it. `drawChip` in `marks.ts` draws a rider's colour with their mark, for use beside a name. `Logo` draws the title. An arena's floor is picked in `FLOORS` (`floor-patterns.ts`). The app icon is `public/icon.svg`, with a large copy in `art/icon.png`.
 
-**Sound.** Implement `Sound` and pass it in `main.ts` in place of `silence`. Browsers and Electron allow audio only after a key or button press.
+**Sound.** Each screen says what is going on through `liveMatch`, `humans` and `paused`. `app.sound.setVolumes` is for the settings screen, which also saves them. `app.sound.menu` plays menu blips. New effects are recipes in `bank.ts`, played from `engine.ts`; the music is written out in `score.ts`. Browsers and Electron allow audio only after a key or button press, which `web-sound.ts` waits for. To hear changes, run `npm run dev` and open `/tools/listen.html`.
 
 **Menus and settings.** Each menu is a `MenuScreen`: a title and a list of `MenuItem`s. `MatchSetup` is what the setup screen hands to a match. Choices live in `app.settings`, which saves every change. A new setting is a field in `src/app/settings.ts` and a row in `settings-screen.ts`. The match screen draws its own pause and result menus.
 

@@ -37,6 +37,8 @@ const LAST_LOOK = 1.6;
  */
 const SETTLE = 0.8;
 const SQUEEZE = 0.2;
+/** Length of one count before riding on. */
+const COUNT = 0.8;
 const MENU_WIDTH = 520;
 
 /** Plays one match: turns frames into fixed simulation steps and passes events on. */
@@ -44,7 +46,7 @@ export class MatchScreen implements Screen {
   private readonly match: Match;
   private readonly controllers: Controller[];
   private readonly renderer: MatchRenderer;
-  private readonly humans: number[];
+  readonly humans: readonly number[];
   /** The renderer reads this every frame, so settings changed while paused show at once. */
   private readonly look: RenderOptions = { ...DEFAULT_OPTIONS };
   private owed = 0;
@@ -86,13 +88,13 @@ export class MatchScreen implements Screen {
     return this.match.phase === 'matchOver';
   }
 
-  private get paused(): boolean {
+  /** On hold for any reason: a menu is open, or riding on is being counted down. */
+  get paused(): boolean {
     return (this.menu !== null && !this.over) || this.readyIn > 0;
   }
 
-  /** The match being ridden, or null while paused. */
-  get liveMatch(): Match | null {
-    return this.paused ? null : this.match;
+  get liveMatch(): Match {
+    return this.match;
   }
 
   get hidePointer(): boolean {
@@ -105,9 +107,14 @@ export class MatchScreen implements Screen {
     return phase === 'riding' && this.humans.every((id) => !round.riders[id]!.alive);
   }
 
+  /** The pause menu only just opened by itself, so nobody can have meant a press for it. */
+  private get surprised(): boolean {
+    return this.waiting && this.settleAll > 0;
+  }
+
   key(code: string): boolean {
     if (this.over || (code !== 'Escape' && code !== 'KeyP')) return false;
-    this.togglePause();
+    if (!this.surprised) this.togglePause();
     return true;
   }
 
@@ -115,9 +122,13 @@ export class MatchScreen implements Screen {
     this.watchPads();
     // The press that hands a player their gamepad back means only that.
     if (pad && (this.given.includes(pad) || this.settlePads > 0)) return;
+    if (this.surprised) return;
     if (action === 'pause' && !this.over) this.togglePause();
-    else if (this.settleAll > 0) this.settleAll = SETTLE;
-    else if (this.menu) {
+    else if (this.settleAll > 0) {
+      // Mashing keeps the wait going. A stick still held over must not.
+      if (action === 'accept' || action === 'back') this.settleAll = SETTLE;
+    } else if (this.menu) {
+      if (action === 'back') this.app.sound.menu('back');
       if (action !== 'back') this.menu.action(action === 'pause' ? 'accept' : action);
       else if (this.over) this.app.go(new TitleScreen(this.app));
       else this.resume();
@@ -130,6 +141,8 @@ export class MatchScreen implements Screen {
   }
 
   blur(): void {
+    // Riding on by itself would leave everyone crashing while they look at another window.
+    this.waiting = false;
     this.pause();
   }
 
@@ -137,15 +150,19 @@ export class MatchScreen implements Screen {
     if (this.over || this.menu) return;
     this.settlePads = SETTLE;
     this.readyIn = 0;
-    this.menu = new Menu(() => [
-      {
-        label: this.lostPlayer === undefined ? 'Ride on' : 'Ride on without it',
-        choose: () => this.resume(),
-      },
-      { label: 'Start again', choose: () => this.restart() },
-      { label: 'Settings', choose: () => this.app.go(new SettingsScreen(this.app, this)) },
-      { label: 'Quit to title', choose: () => this.app.go(new TitleScreen(this.app)) },
-    ]);
+    this.menu = new Menu(
+      () => [
+        {
+          label:
+            ['Ride on', 'Ride on without it'][this.lostPlayers.length] ?? 'Ride on without them',
+          choose: () => this.resume(),
+        },
+        { label: 'Start again', choose: () => this.restart() },
+        { label: 'Settings', choose: () => this.app.go(new SettingsScreen(this.app, this)) },
+        { label: 'Quit to title', choose: () => this.app.go(new TitleScreen(this.app)) },
+      ],
+      this.app.sound,
+    );
   }
 
   private togglePause(): void {
@@ -178,17 +195,17 @@ export class MatchScreen implements Screen {
     this.given.push(...returnPads(players, this.app.gamepads.pads));
     for (const p of players) if (!p.lost) this.excused.delete(p);
     if (this.over) return;
-    const lost = this.lostPlayer !== undefined;
+    const lost = this.lostPlayers.length > 0;
     if (lost && !this.menu) {
       this.pause();
       this.waiting = true;
+      this.settleAll = SETTLE;
     } else if (!lost && this.waiting) this.rideOnIn(SIM.match.rejoin);
   }
 
-  /** The first rider whose lost gamepad the match is waiting for. */
-  private get lostPlayer(): number | undefined {
-    const i = this.padPlayers.findIndex((p) => p?.lost && !this.excused.has(p));
-    return i < 0 ? undefined : i;
+  /** The riders whose lost gamepads the match is waiting for. */
+  private get lostPlayers(): number[] {
+    return this.padPlayers.flatMap((p, i) => (p?.lost && !this.excused.has(p) ? [i] : []));
   }
 
   private restart(): void {
@@ -196,11 +213,14 @@ export class MatchScreen implements Screen {
   }
 
   private showResults(): void {
-    this.menu = new Menu(() => [
-      { label: 'Ride again', choose: () => this.restart() },
-      { label: 'Change setup', choose: () => this.app.go(new SetupScreen(this.app)) },
-      { label: 'Title', choose: () => this.app.go(new TitleScreen(this.app)) },
-    ]);
+    this.menu = new Menu(
+      () => [
+        { label: 'Ride again', choose: () => this.restart() },
+        { label: 'Change setup', choose: () => this.app.go(new SetupScreen(this.app)) },
+        { label: 'Title', choose: () => this.app.go(new TitleScreen(this.app)) },
+      ],
+      this.app.sound,
+    );
   }
 
   frame(dt: number): void {
@@ -255,8 +275,11 @@ export class MatchScreen implements Screen {
 
   /** What the open menu is for, and the colour of the rider it is about. */
   private get heading(): { text: string; colour: string } {
-    const rider = this.over ? this.match.winner! : this.lostPlayer;
+    const lost = this.lostPlayers;
+    const rider = this.over ? this.match.winner! : lost[0];
     if (rider === undefined) return { text: 'Paused', colour: COLOURS.text };
+    if (!this.over && lost.length > 1)
+      return { text: `${lost.length} controllers lost`, colour: COLOURS.text };
     const { name, colour } = PLAYERS[rider]!;
     return { text: this.over ? `${name} wins` : `${name}: controller lost`, colour };
   }
@@ -274,7 +297,7 @@ export class MatchScreen implements Screen {
     const { text, colour } = this.heading;
     const size = fitText(text, 46, w - 60);
     drawText(ctx, text, width / 2, y + 71 - size / 2, { size, colour, align: 'centre' });
-    if (!this.over && this.lostPlayer !== undefined) {
+    if (!this.over && this.lostPlayers.length > 0) {
       const help = 'Plug it in, or press a button on another';
       const small = {
         size: fitText(help, 17, w - 60),
@@ -303,7 +326,7 @@ export class MatchScreen implements Screen {
   /** A line beside the clock, clear of the arena. */
   private drawNote(): void {
     let text = '';
-    if (this.readyIn > 0) text = `Riding on in ${Math.ceil(this.readyIn / 0.8)}`;
+    if (this.readyIn > 0) text = `Riding on in ${Math.ceil(this.readyIn / COUNT)}`;
     else if (this.hurry) text = 'Speeding up';
     else if (this.onlyRivals)
       text = this.padPlayers.some((p) => p)

@@ -58,9 +58,10 @@ export function allChoices(
   const people = settings.value.keys.map((_, set): Choice => {
     const sets = setsFor(set, picks);
     const layouts = () => sets.map((i) => settings.value.keys[i]!);
+    const keys = layouts().map(layoutName).join(' or ');
     return {
       id: keysId(set),
-      label: layouts().map(layoutName).join(' or '),
+      label: keys.length <= 26 ? keys : `Key set ${sets.map((i) => i + 1).join(' or ')}`,
       device: true,
       seat: { human: true, createController: () => new KeyboardController(keyboard, layouts) },
     };

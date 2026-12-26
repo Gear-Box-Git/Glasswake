@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { Menu } from '../src/app/menu';
+import { silence } from '../src/audio/sound';
 import { keyName, layoutName } from '../src/input/key-names';
 import { KEY_LAYOUTS } from '../src/input/keyboard';
 import { keyAction } from '../src/input/menu-action';
@@ -7,11 +8,14 @@ import { canDraw } from '../src/render/lettering';
 
 function setup() {
   const log: string[] = [];
-  const menu = new Menu(() => [
-    { label: 'Play', choose: () => log.push('play') },
-    { label: 'Level', change: (by) => log.push(`level ${by}`) },
-    { label: 'Back', choose: () => log.push('back') },
-  ]);
+  const menu = new Menu(
+    () => [
+      { label: 'Play', choose: () => log.push('play') },
+      { label: 'Level', change: (by) => log.push(`level ${by}`) },
+      { label: 'Back', choose: () => log.push('back') },
+    ],
+    silence,
+  );
   return { menu, log };
 }
 

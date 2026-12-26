@@ -43,18 +43,24 @@ export class SetupScreen extends MenuScreen {
     else this.join(pad);
   }
 
-  /** Give the first rival's cycle to a gamepad. False when it has one, or none is left. */
-  private join(pad: Pad): boolean {
-    const { picks } = this;
-    const slot = picks.findIndex((p) => p.startsWith('rival'));
-    if (slot < 0 || picks.includes(padId(pad))) return false;
+  /** Give a gamepad the first rival's cycle, or add a rider. Does nothing once four people ride. */
+  private join(pad: Pad): void {
+    const { settings } = this.app;
+    const rival = this.picks.findIndex((p) => p.startsWith('rival'));
+    const slot = rival < 0 ? this.picks.length : rival;
+    if (slot >= PLAYERS.length) return;
+    if (rival < 0) settings.set({ riders: slot + 1 });
     this.pick(slot, padId(pad));
-    return true;
   }
 
   override action(action: MenuAction, pad?: Pad): void {
-    if (action === 'accept' && pad && this.join(pad)) return;
-    super.action(action);
+    // From someone without a cycle, these ask for one. They never start a match without them.
+    const asks = action === 'accept' || action === 'pause';
+    if (!asks || !pad || this.picks.includes(padId(pad))) super.action(action);
+    else {
+      this.join(pad);
+      this.app.sound.menu('accept');
+    }
   }
 
   private get picks(): string[] {
@@ -80,7 +86,7 @@ export class SetupScreen extends MenuScreen {
     const all = allChoices(this.app, picks);
     const joinable =
       gamepads.pads.some((p) => !picks.includes(padId(p))) &&
-      picks.some((p) => p.startsWith('rival'));
+      (riders < PLAYERS.length || picks.some((p) => p.startsWith('rival')));
     return [
       {
         label: 'Riders',

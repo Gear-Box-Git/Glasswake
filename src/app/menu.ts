@@ -1,3 +1,4 @@
+import type { Sound } from '../audio/sound';
 import type { MenuAction } from '../input/menu-action';
 import { drawPanel } from '../render/hud';
 import { drawText, fitText } from '../render/lettering';
@@ -59,6 +60,7 @@ export class Menu {
   /** `items` is asked again for every frame and press, so rows always show the current values. */
   constructor(
     private readonly items: () => readonly MenuItem[],
+    private readonly sound: Pick<Sound, 'menu'>,
     public selected = 0,
   ) {}
 
@@ -80,12 +82,25 @@ export class Menu {
     if (action === 'up' || action === 'down') {
       const by = action === 'up' ? -1 : 1;
       this.selected = (this.selected + by + items.length) % items.length;
-    } else if (action === 'left') item?.change?.(-1);
-    else if (action === 'right') item?.change?.(1);
+      this.sound.menu('move');
+    } else if (action === 'left') this.change(item, -1);
+    else if (action === 'right') this.change(item, 1);
     else if (action === 'accept') {
-      if (item?.choose) item.choose();
-      else item?.change?.(1);
+      if (item?.choose) this.choose(item);
+      else this.change(item, 1);
     }
+  }
+
+  private choose(item: MenuItem): void {
+    item.choose?.();
+    this.sound.menu('accept');
+  }
+
+  /** The sound comes after the change, so that a volume is heard at its new level. */
+  private change(item: MenuItem | undefined, by: -1 | 1): void {
+    if (!item?.change) return;
+    item.change(by);
+    this.sound.menu('move');
   }
 
   /** The mouse moved to, or pressed at, a place in menu units. */
@@ -93,12 +108,13 @@ export class Menu {
     const i = this.boxes.findIndex((b) => inside(b, x, y));
     const item = this.items()[i];
     if (!item) return;
+    if (this.selected !== i) this.sound.menu('move');
     this.selected = i;
     if (!press) return;
     const value = valueBox(this.boxes[i]!);
-    if (!item.change) item.choose?.();
-    else if (x >= value.x) item.change(x < value.x + value.w / 2 ? -1 : 1);
-    else if (item.choose) item.choose();
+    if (!item.change) this.choose(item);
+    else if (x >= value.x) this.change(item, x < value.x + value.w / 2 ? -1 : 1);
+    else if (item.choose) this.choose(item);
   }
 
   draw(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): void {

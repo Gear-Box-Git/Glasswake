@@ -22,6 +22,12 @@ const NAMES: Readonly<Record<string, string>> = {
   NumpadMultiply: 'Num x',
   NumpadDivide: 'Num /',
   NumpadDecimal: 'Num .',
+  NumpadEnter: 'Num Ent',
+  Backspace: 'Bksp',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
+  Insert: 'Ins',
+  Delete: 'Del',
   ShiftLeft: 'L Shift',
   ShiftRight: 'R Shift',
 };

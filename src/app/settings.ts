@@ -1,3 +1,4 @@
+import { DEFAULT_VOLUMES } from '../audio/sound';
 import { KEY_LAYOUTS, type KeyLayout } from '../input/keyboard';
 
 /** Everything the game remembers between sessions. */
@@ -20,9 +21,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  effects: 0.8,
-  music: 0.6,
-  muted: false,
+  ...DEFAULT_VOLUMES,
   marks: false,
   reducedMotion: false,
   fullScreen: false,

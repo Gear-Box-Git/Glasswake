@@ -10,10 +10,12 @@ const WIDTH = 900;
 
 /** A full screen with a title, one column of rows and a line of help. */
 export abstract class MenuScreen implements Screen {
-  protected readonly menu = new Menu(() => this.items());
+  protected readonly menu: Menu;
   protected abstract readonly title: string;
 
-  constructor(protected readonly app: AppContext) {}
+  constructor(protected readonly app: AppContext) {
+    this.menu = new Menu(() => this.items(), app.sound);
+  }
 
   protected abstract items(): readonly MenuItem[];
 
@@ -22,8 +24,10 @@ export abstract class MenuScreen implements Screen {
 
   /** `pad` is unused here, but some screens care who pressed. */
   action(action: MenuAction, _pad?: Pad): void {
-    if (action === 'back') this.back();
-    else this.menu.action(action === 'pause' ? 'accept' : action);
+    if (action === 'back') {
+      this.app.sound.menu('back');
+      this.back();
+    } else this.menu.action(action === 'pause' ? 'accept' : action);
   }
 
   pointer(x: number, y: number, press: boolean): void {

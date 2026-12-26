@@ -2,7 +2,7 @@ import { followFullScreen } from './app/full-screen';
 import type { AppContext, Screen } from './app/screen';
 import { DEFAULTS, SettingsStore } from './app/settings';
 import { TitleScreen } from './app/title-screen';
-import { silence } from './audio/sound';
+import { WebSound } from './audio/web-sound';
 import { Gamepads } from './input/gamepad';
 import { loadKeyNames } from './input/key-names';
 import { Keyboard } from './input/keyboard';
@@ -25,7 +25,7 @@ const app: AppContext = {
   stage,
   keyboard: new Keyboard(window),
   gamepads: new Gamepads(() => navigator.getGamepads?.() ?? [], window),
-  sound: silence,
+  sound: new WebSound(),
   settings: new SettingsStore(savedPlace(), {
     ...DEFAULTS,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -36,7 +36,9 @@ const app: AppContext = {
 };
 screen = new TitleScreen(app);
 const applySettings = () => {
-  app.gamepads.rumble = app.settings.value.rumble;
+  const { rumble, effects, music, muted } = app.settings.value;
+  app.gamepads.rumble = rumble;
+  app.sound.setVolumes({ effects, music, muted });
 };
 app.settings.onChange = applySettings;
 applySettings();
@@ -76,7 +78,11 @@ function frame(now: number): void {
   stage.setCursor(!screen.hidePointer);
   for (const { action, pad } of app.gamepads.poll(now)) screen.action?.(action, pad);
   screen.frame(dt);
-  app.sound.update(screen.liveMatch ?? null, dt);
+  app.sound.update({
+    match: screen.liveMatch ?? null,
+    humans: screen.humans ?? [],
+    paused: screen.paused ?? false,
+  });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

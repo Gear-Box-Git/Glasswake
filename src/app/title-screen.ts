@@ -22,6 +22,11 @@ export class TitleScreen extends MenuScreen {
     super.action(action);
   }
 
+  override pointer(x: number, y: number, press: boolean): void {
+    this.pad = undefined;
+    super.pointer(x, y, press);
+  }
+
   protected items(): MenuItem[] {
     const { app } = this;
     const items: MenuItem[] = [

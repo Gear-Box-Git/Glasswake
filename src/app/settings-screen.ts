@@ -28,8 +28,20 @@ export class SettingsScreen extends MenuScreen {
   /** Each part of the game adds its switch here once it exists. */
   protected items(): MenuItem[] {
     const { settings, gamepads } = this.app;
-    const { marks, reducedMotion } = settings.value;
+    const { marks, reducedMotion, muted } = settings.value;
+    const volume = (label: string, k: 'effects' | 'music'): MenuItem => ({
+      label,
+      value: settings.value[k],
+      change: (by) => {
+        const v = Math.round(settings.value[k] * 10 + by) / 10;
+        // Turning a slider is a clear wish to hear it.
+        settings.set({ [k]: Math.max(0, Math.min(1, v)), muted: false });
+      },
+    });
     const items: MenuItem[] = [
+      volume('Effects', 'effects'),
+      volume('Music', 'music'),
+      onOff('Sound', !muted, (on) => settings.set({ muted: !on })),
       {
         ...onOff('Colour-blind', marks, (on) => settings.set({ marks: on })),
         hint: 'Puts a different mark on every cycle and wall',

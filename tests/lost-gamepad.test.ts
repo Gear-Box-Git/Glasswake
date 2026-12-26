@@ -90,13 +90,15 @@ it('stops the match, names the rider, and carries on after a count', () => {
   const stopped = time();
   frames(200);
   expect(time()).toBe(stopped);
-  expect(screen.liveMatch).toBeNull();
+  expect(screen.paused).toBe(true);
 
   plug(0);
   expect(said()).toContain('Riding on in 3');
   expect(time()).toBe(stopped);
+  expect(screen.paused).toBe(true);
   frames(REJOIN_FRAMES);
   expect(time()).toBeGreaterThan(stopped);
+  expect(screen.paused).toBe(false);
 });
 
 it('stops again if it is lost during the count', () => {
@@ -117,6 +119,11 @@ it('rides on without it when asked, and does not stop again for the same loss', 
   slots[0] = null;
   frames(1);
   const stopped = time();
+  // Too soon to be an answer.
+  screen.key('KeyP');
+  frames(RESUME_FRAMES);
+  expect(time()).toBe(stopped);
+  frames(SETTLE_FRAMES);
   screen.key('KeyP');
   frames(RESUME_FRAMES);
   expect(time()).toBeGreaterThan(stopped);
@@ -237,4 +244,27 @@ it.each([0, 5])('leaves nobody behind when Start comes %i frames after a loss', 
   other!.press(9);
   frames(RESUME_FRAMES);
   expect(time()).toBeGreaterThan(stopped);
+});
+
+it('waits for an answer if everyone went to another window to fix a controller', () => {
+  const { slots, screen, frames, time, said, plug } = ride();
+  slots[0] = null;
+  frames(1);
+  const stopped = time();
+  screen.blur();
+  plug(0);
+  expect(said()).toContain('Paused');
+  frames(REJOIN_FRAMES);
+  expect(time()).toBe(stopped);
+});
+
+it('shows the results menu to others while someone still holds their stick over', () => {
+  const { go, fake, screen, frames, match } = ride();
+  match.scores[0] = match.target - 1;
+  match.round.riders[1]!.x = 0;
+  fake.axes[0] = 1;
+  frames(150);
+  expect(go).not.toHaveBeenCalled();
+  screen.action('accept');
+  expect(go).toHaveBeenCalledTimes(1);
 });

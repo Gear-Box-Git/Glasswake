@@ -19,8 +19,12 @@ export interface AppContext {
 
 /** One screen at a time is showing: a menu or a match. */
 export interface Screen {
-  /** A match for sound to follow. Leave it out, or null, when nothing is being ridden. */
+  /** A match for sound to follow. Leave it out, or null, in menus. */
   readonly liveMatch?: Match | null;
+  /** Riders controlled by people, so sound can favour them. */
+  readonly humans?: readonly number[];
+  /** The ride is on hold: its sound and music stop, and carry on from the same place later. */
+  readonly paused?: boolean;
   /** True while the mouse has nothing to do, so its pointer cannot hide a wall. */
   readonly hidePointer?: boolean;
   /**

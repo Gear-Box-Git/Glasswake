@@ -70,13 +70,15 @@ it('stops the match, names the rider, and carries on after a count', () => {
   const stopped = time();
   frames(200);
   expect(time()).toBe(stopped);
-  expect(screen.liveMatch).toBeNull();
+  expect(screen.paused).toBe(true);
 
   plug(0);
   expect(said()).toContain('RIDING ON IN 3');
   expect(time()).toBe(stopped);
+  expect(screen.paused).toBe(true);
   frames(REJOIN_FRAMES);
   expect(time()).toBeGreaterThan(stopped);
+  expect(screen.paused).toBe(false);
 });
 
 it('stops again if it is lost during the count', () => {

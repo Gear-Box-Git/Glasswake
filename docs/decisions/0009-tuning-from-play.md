@@ -1,4 +1,4 @@
-# 3. Break charges faster and glow is wider
+# 9. Break charges faster and glow is wider
 
 Measured with a stand-in for an average player: on/off keys, a reaction delay of 0.17 s, and a liking for its own glow. About 3,000 rounds were ridden on Workshop Roof with 2 to 4 riders, each change tried alone and together. It is a model, not people, so trust the direction more than the exact figures.
 

@@ -1,0 +1,84 @@
+name: Desktop
+# Builds the Windows game and starts it. A version tag such as v1.2.0 also releases it.
+on:
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop.yml", "vite.config.ts", "package-lock.json"]
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - if: github.ref_type == 'tag'
+        run: echo "GLASSWAKE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run lint && npm run typecheck && npm test && npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run pack -- --win
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Start the single .exe
+        run: node desktop/smoke-test.js release/Glasswake-*-windows.exe screenshots/exe
+      - name: Start the game from the .zip
+        run: |
+          7z x release/Glasswake-*-windows.zip -o"unzipped game" > /dev/null
+          node desktop/smoke-test.js "unzipped game/Glasswake.exe" screenshots/zip
+      - run: sha256sum Glasswake-*-windows.exe Glasswake-*-windows.zip | tee SHA256SUMS.txt
+        working-directory: release
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            release/Glasswake-*-windows.exe
+            release/Glasswake-*-windows.zip
+            release/SHA256SUMS.txt
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          early=()
+          if [[ "$version" == *-* ]]; then early=(--prerelease); fi
+          sed "s/VERSION/$version/g" desktop/release-notes.md > notes.md
+          tail -n +2 docs/how-to-play.md | sed '1i ## How to play' >> notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag "${early[@]}" \
+            --title "Glasswake $version" --notes-file notes.md

@@ -39,7 +39,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Menus and settings.** Each menu is a `MenuScreen`: a title and a list of `MenuItem`s. `MatchSetup` is what the setup screen hands to a match. Choices live in `app.settings`, which saves every change. A new setting is a field in `src/app/settings.ts` and a row in `settings-screen.ts`. The match screen draws its own pause and result menus.
 
-**Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell loads that.
+**Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell in [`desktop/`](../desktop/README.md) loads that.
 
 ## Tests
 

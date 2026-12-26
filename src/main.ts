@@ -1,6 +1,7 @@
-import { followFullScreen } from './app/full-screen';
+import { followFullScreen, fullScreenKey } from './app/full-screen';
 import type { AppContext, Screen } from './app/screen';
 import { DEFAULTS, SettingsStore } from './app/settings';
+import { StayAwake } from './app/stay-awake';
 import { TitleScreen } from './app/title-screen';
 import { WebSound } from './audio/web-sound';
 import { Gamepads } from './input/gamepad';
@@ -49,6 +50,10 @@ followFullScreen(app.settings, () => screen.blur?.());
 const kept = new Set<string>();
 window.addEventListener('keyup', (e) => kept.delete(e.code));
 window.addEventListener('keydown', (e) => {
+  if (fullScreenKey(e)) {
+    e.preventDefault();
+    return;
+  }
   const shortcut = (e.ctrlKey || e.metaKey || e.altKey) && !/^(Control|Meta|Alt)/.test(e.code);
   if (shortcut) return;
   if (!e.repeat) {
@@ -69,6 +74,8 @@ window.addEventListener('pointerdown', (e) => {
 });
 window.addEventListener('blur', () => screen.blur?.());
 
+const stayAwake = new StayAwake(navigator.wakeLock);
+
 let last = performance.now();
 function frame(now: number): void {
   // After a stall, carry on from where the game was instead of racing to catch up.
@@ -83,6 +90,7 @@ function frame(now: number): void {
     humans: screen.humans ?? [],
     paused: screen.paused ?? false,
   });
+  stayAwake.update(!!screen.liveMatch && screen.liveMatch.phase !== 'matchOver');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -35,7 +35,7 @@ export interface Box {
  */
 export class WallField {
   readonly segments: WallSegment[] = [];
-  /** The area of every shatter so far. All wall that was removed lies inside one. */
+  /** The area of every shatter and cleared scrap so far. All wall that was removed lies inside one. */
   readonly cuts: Box[] = [];
   private readonly grid = new Map<number, WallSegment[]>();
 
@@ -159,6 +159,20 @@ export class WallField {
         });
     }
     for (const [owner, own] of ends) removed.push(...this.clearScraps(owner, own));
+    this.forget(removed);
+    return pieces;
+  }
+
+  /** Clear away a rider's newest stretch of wall if it is only a scrap. */
+  clearNewestScrap(owner: number): void {
+    const run = this.runs(owner).at(-1);
+    if (!run || run.at(-1)!.s1 - run[0]!.s0 >= SIM.break.minScrap) return;
+    for (const s of run) s.alive = false;
+    this.forget(run);
+  }
+
+  /** Drop dead segments from the grid and tell renderers which area to repaint. */
+  private forget(removed: readonly WallSegment[]): void {
     for (const [key, cell] of this.grid) {
       const kept = cell.filter((s) => s.alive);
       if (kept.length !== cell.length) this.grid.set(key, kept);
@@ -169,7 +183,6 @@ export class WallField {
       x1: Math.max(...removed.flatMap((s) => [s.ax, s.bx])),
       y1: Math.max(...removed.flatMap((s) => [s.ay, s.by])),
     });
-    return pieces;
   }
 
   private clearScraps(owner: number, ends: ReadonlySet<number>): WallSegment[] {

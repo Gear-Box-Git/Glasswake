@@ -40,3 +40,9 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 **Menus and settings.** Each menu is a `Screen`. `MatchSetup` is what a menu hands to a match. `TitleScreen` is a stand-in to be replaced.
 
 **Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell loads that.
+
+## Tests
+
+`tests/` runs the rules in plain Node. `tests/soak.test.ts` rides whole matches on every listed arena. CI asks it for many more with `SOAK_MATCHES`.
+
+`npm run test:browser` runs `browser-tests/` (the first time, run `npx playwright install chromium`). `game.spec.ts` plays the built page on a clock the test controls. `startMatch` in `game.ts` is the only place that knows how to get from the title to a match, so update it when the menus change. `pictures.spec.ts` compares what is drawn with what the simulation holds, so new art needs no new reference pictures.

@@ -4,6 +4,9 @@ import { SoundEngine } from './engine';
 import { BankMaker } from './player';
 import { changeVolumes, DEFAULT_VOLUMES, type Sound, type SoundScene, type Volumes } from './sound';
 
+/** How often to try again when sound will not start. */
+const RETRY_MS = 1000;
+
 /**
  * Sound for the running game. Browsers allow none until a key or button is pressed, so the sounds
  * are prepared first and the audio is opened on the first press.
@@ -13,14 +16,19 @@ export class WebSound implements Sound {
   private engine: SoundEngine | null = null;
   private bank: Bank | null = null;
   private readonly maker = new BankMaker();
-  private askedAgain = false;
+  /** When to next try to get sound going, in the page's milliseconds. */
+  private nextTry = 0;
   volumes: Readonly<Volumes> = DEFAULT_VOLUMES;
 
   constructor() {
     // Capture, so audio is already opening when the game acts on the same press.
     for (const type of ['keydown', 'pointerdown', 'touchend'])
       window.addEventListener(type, () => this.open(), { capture: true });
-    document.addEventListener('visibilitychange', () => this.wakeOrSleep());
+    document.addEventListener('visibilitychange', () => {
+      // Waking is left to `update`, which first tells the engine what is showing now.
+      this.nextTry = 0;
+      if (document.hidden) this.wakeOrSleep();
+    });
   }
 
   private open(): void {
@@ -28,7 +36,7 @@ export class WebSound implements Sound {
       try {
         this.ctx = new AudioContext({ latencyHint: 'interactive' });
       } catch {
-        // No sound device. The game plays on in silence, and the next press tries again.
+        // No sound device. The game plays on in silence, and `update` tries again.
         return;
       }
     }
@@ -63,15 +71,17 @@ export class WebSound implements Sound {
 
   update(scene: SoundScene): void {
     this.bank ??= this.maker.work(4);
-    // A gamepad button counts as a press for the browser but sends no event of its own.
-    if (!this.askedAgain && navigator.userActivation?.hasBeenActive) {
-      this.askedAgain = true;
+    if (this.ctx && this.bank && !this.engine)
+      this.engine = new SoundEngine(this.ctx, this.bank, this.volumes);
+
+    // A gamepad button counts as a press for the browser but sends no event of its own, and sound
+    // devices come and go. So look now and then for sound that could be on but is not.
+    const now = performance.now();
+    const allowed = this.ctx || navigator.userActivation?.hasBeenActive;
+    if (allowed && !this.live && !document.hidden && now >= this.nextTry) {
+      this.nextTry = now + RETRY_MS;
+      this.engine?.update(scene);
       this.open();
-    }
-    if (this.ctx && this.bank && !this.engine) {
-      this.engine = new SoundEngine(this.ctx, this.bank);
-      this.engine.setVolumes(this.volumes);
-    }
-    this.live?.update(scene);
+    } else this.live?.update(scene);
   }
 }

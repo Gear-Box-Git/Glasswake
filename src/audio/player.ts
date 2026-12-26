@@ -2,12 +2,15 @@ import { type Bank, LOOPS, makeSound, ROOTS, SOUND_NAMES, type SoundName } from 
 import type { Note } from './score';
 import { RATE } from './synth';
 
-/** Makes the sounds a few at a time, so the game never stalls while they are worked out. */
+/**
+ * Makes the sounds a few at a time, over the first frames of the title screen. The longest single
+ * sound takes a few frames' worth of time, so this is done before anyone is riding.
+ */
 export class BankMaker {
   private readonly made: Partial<Bank> = {};
   private readonly todo = [...SOUND_NAMES];
 
-  /** Work for about this many milliseconds. Returns the bank once it is finished. */
+  /** Work until this many milliseconds have passed, and finish the sound in hand. Returns the bank once it is finished. */
   work(ms: number): Bank | null {
     const stop = performance.now() + ms;
     while (this.todo.length > 0) {
@@ -100,6 +103,56 @@ export class Player {
   }
 }
 
+/** Take over a level that may be in the middle of a ramp, without a jump. */
+function hold(param: AudioParam, now: number): void {
+  // Firefox lacks the exact way, but reports where the ramp has got to.
+  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
+  else {
+    const { value } = param;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(value, now);
+  }
+}
+
+/** Sounds that can be faded out and ended together, through one or more outputs. */
+export class Group {
+  readonly outs: readonly GainNode[];
+  private sources: AudioBufferSourceNode[] = [];
+
+  constructor(
+    private readonly player: Player,
+    to: readonly AudioNode[],
+    fadeIn = 0,
+  ) {
+    const { ctx } = player;
+    this.outs = to.map((next) => {
+      const node = ctx.createGain();
+      node.gain.setValueAtTime(fadeIn > 0 ? 0 : 1, ctx.currentTime);
+      if (fadeIn > 0) node.gain.linearRampToValueAtTime(1, ctx.currentTime + fadeIn);
+      node.connect(next);
+      return node;
+    });
+  }
+
+  add(source: AudioBufferSourceNode): void {
+    this.sources.push(source);
+    if (this.sources.length > 100)
+      this.sources = this.sources.filter((s) => this.player.playing.has(s));
+  }
+
+  /** Fade out and end every sound, including any that are due but not yet heard. */
+  stop(fade: number): void {
+    const now = this.player.ctx.currentTime;
+    for (const { gain } of this.outs) {
+      hold(gain, now);
+      gain.setTargetAtTime(0, now, fade / 4);
+    }
+    for (const source of this.sources)
+      if (this.player.playing.has(source)) source.stop(now + fade * 1.5);
+    this.sources = [];
+  }
+}
+
 /** How far ahead notes are handed over. Longer than any frame the game allows. */
 const AHEAD = 0.15;
 
@@ -107,9 +160,7 @@ const AHEAD = 0.15;
 export class Track {
   /** The next step to hand over. */
   step: number;
-  private readonly out: GainNode;
-  private readonly echo: GainNode;
-  private sources: AudioBufferSourceNode[] = [];
+  private readonly group: Group;
   private nextTime: number;
 
   constructor(
@@ -123,13 +174,7 @@ export class Track {
     const { ctx } = player;
     this.step = from;
     this.nextTime = ctx.currentTime;
-    [this.out, this.echo] = [to, echo].map((next) => {
-      const node = ctx.createGain();
-      node.gain.setValueAtTime(fadeIn > 0 ? 0 : 1, ctx.currentTime);
-      if (fadeIn > 0) node.gain.linearRampToValueAtTime(1, ctx.currentTime + fadeIn);
-      node.connect(next);
-      return node;
-    }) as [GainNode, GainNode];
+    this.group = new Group(player, [to, echo], fadeIn);
   }
 
   /** Hand over the notes that are due soon. Call every frame. */
@@ -145,9 +190,10 @@ export class Track {
   private play(note: Note): void {
     const tuned = 'midi' in note;
     const loops = LOOPS.includes(note.play);
+    const [out, echo] = this.group.outs;
     const source = this.player.play(note.play, {
-      to: this.out,
-      echo: note.echo ? this.echo : undefined,
+      to: out!,
+      echo: note.echo ? echo : undefined,
       at: this.nextTime,
       gain: note.gain,
       pan: note.pan,
@@ -155,20 +201,10 @@ export class Track {
       length: tuned ? note.length * this.stepTime * 0.95 : undefined,
       attack: note.play === 'pad' ? 0.25 : loops ? 0.02 : 0,
     });
-    this.sources.push(source);
-    if (this.sources.length > 100)
-      this.sources = this.sources.filter((s) => this.player.playing.has(s));
+    this.group.add(source);
   }
 
-  /** Fade out and end every note, including those already handed over. */
   stop(fade: number): void {
-    const now = this.player.ctx.currentTime;
-    for (const { gain } of [this.out, this.echo]) {
-      gain.cancelScheduledValues(now);
-      gain.setTargetAtTime(0, now, fade / 4);
-    }
-    for (const source of this.sources)
-      if (this.player.playing.has(source)) source.stop(now + fade * 1.5);
-    this.sources = [];
+    this.group.stop(fade);
   }
 }

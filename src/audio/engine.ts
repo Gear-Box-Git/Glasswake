@@ -5,7 +5,7 @@ import type { Rider, Round } from '../sim/round';
 import type { GameEvent } from '../sim/types';
 import { type Bank, makeRoom, type SoundName } from './bank';
 import { Mixer } from './mixer';
-import { Player, Track } from './player';
+import { Group, Player, Track } from './player';
 import {
   COUNT_STEPS,
   countNotes,
@@ -17,7 +17,7 @@ import {
   roundStartStep,
   SECTION,
 } from './score';
-import type { Sound, SoundScene, Volumes } from './sound';
+import { DEFAULT_VOLUMES, type Sound, type SoundScene, type Volumes } from './sound';
 
 /** How loud each kind of sound is. Tuned together, so four riders fit under the limit. */
 const GAIN = {
@@ -107,16 +107,21 @@ export class SoundEngine implements Sound {
   private level = 0;
   /** Where the music had got to in the round being ridden, to carry on after a pause. */
   private place: { round: Round; step: number } | null = null;
-  private counted = 0;
+  private counted: { round: Round; left: number } | null = null;
+  private match: Match | null = null;
+  /** One-off sounds of the match being ridden. */
+  private effects: Group;
   /** Menu music waits for a match's closing tune to finish. */
   private menuFrom = 0;
 
   constructor(
     private readonly ctx: BaseAudioContext,
     bank: Bank,
+    volumes: Readonly<Volumes> = DEFAULT_VOLUMES,
   ) {
     this.player = new Player(ctx, bank);
-    this.mixer = new Mixer(ctx, this.player.buffer(...makeRoom()));
+    this.mixer = new Mixer(ctx, this.player.buffer(...makeRoom()), volumes);
+    this.effects = new Group(this.player, [this.mixer.effects]);
   }
 
   get volumes(): Readonly<Volumes> {
@@ -158,10 +163,10 @@ export class SoundEngine implements Sound {
       }
       case 'pinchStart':
       case 'pinchEnd':
-        this.effect(event.type, GAIN.pinch * this.share(event.rider), event.x);
+        this.byRider(event.type, GAIN.pinch, event.rider, event.x);
         break;
       case 'breakReady':
-        this.effect('breakReady', GAIN.breakReady * this.share(event.rider));
+        this.byRider('breakReady', GAIN.breakReady, event.rider);
         break;
       case 'pinchRefused':
       case 'breakRefused':
@@ -185,9 +190,11 @@ export class SoundEngine implements Sound {
     return winner !== null && (humans.length === 0 || humans.includes(winner));
   }
 
-  private share(rider: number): number {
+  /** Rivals are quieter, and are counted apart so that they never turn a person's sound down. */
+  private byRider(name: SoundName, gain: number, rider: number, x?: number): void {
     const { humans } = this.scene;
-    return humans.length === 0 || humans.includes(rider) ? 1 : GAIN.rivalShare;
+    if (humans.length === 0 || humans.includes(rider)) this.effect(name, gain, x);
+    else this.effect(name, gain * GAIN.rivalShare, x, `rival ${name}`);
   }
 
   /** Play a one-off. Several of a `kind` at once are each made quieter, so a pile-up never blares. */
@@ -196,17 +203,24 @@ export class SoundEngine implements Sound {
     const last = this.recent.get(kind);
     const count = last && now - last.at < 0.3 ? last.count + 1 : 1;
     this.recent.set(kind, { at: now, count });
-    this.player.play(name, {
-      to: this.mixer.effects,
-      gain: gain / count,
-      pan: x === undefined ? 0 : panAt(x),
-    });
+    this.effects.add(
+      this.player.play(name, {
+        to: this.effects.outs[0]!,
+        gain: gain / count,
+        pan: x === undefined ? 0 : panAt(x),
+      }),
+    );
   }
 
   update(scene: SoundScene): void {
     this.scene = scene;
     const { match } = scene;
+    if (match && match !== this.match) {
+      this.match = match;
+      this.endEffects();
+    }
     const mood = this.moodOf(scene);
+    if (this.mood === 'quiet' && mood === 'menu') this.endEffects();
     if (match && mood === 'ride') this.level = this.nextLevel(match.round);
     if (mood !== this.mood) this.changeMood(mood, match);
     if (match && mood === 'count') this.count(match);
@@ -214,6 +228,13 @@ export class SoundEngine implements Sound {
     if (match && mood === 'ride' && this.track)
       this.place = { round: match.round, step: this.track.step };
     this.followRiders(mood === 'ride' ? match : null);
+  }
+
+  /** Cut short what is left of an earlier match, such as its closing tune. */
+  private endEffects(): void {
+    this.effects.stop(0.15);
+    this.effects = new Group(this.player, [this.mixer.effects]);
+    this.menuFrom = 0;
   }
 
   private moodOf({ match, paused }: SoundScene): Mood {
@@ -257,9 +278,10 @@ export class SoundEngine implements Sound {
   private count(match: Match): void {
     // Each count of each round is heard once, even if the game is paused in the middle of it.
     const left = Math.ceil((match.timer / SIM.match.countdown) * 3);
-    const id = match.roundNumber * 10 - left;
-    if (id !== this.counted && left > 0) this.effect('count', GAIN.count);
-    this.counted = id;
+    const { round } = match;
+    if (left === 0 || (this.counted?.round === round && this.counted.left === left)) return;
+    this.effect('count', GAIN.count);
+    this.counted = { round, left };
   }
 
   private followRiders(match: Match | null): void {

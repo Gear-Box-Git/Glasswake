@@ -1,4 +1,4 @@
-import { changeVolumes, DEFAULT_VOLUMES, type Volumes } from './sound';
+import { changeVolumes, type Volumes } from './sound';
 
 /** Loudness follows the square of a slider, which is close to how ears judge it. */
 const loudness = (slider: number) => slider ** 2;
@@ -35,7 +35,6 @@ export class Mixer {
   readonly menu: GainNode;
   readonly music: GainNode;
   readonly echo: GainNode;
-  volumes: Volumes = { ...DEFAULT_VOLUMES };
 
   private readonly effectsVolume: GainNode;
   private readonly rideVolume: GainNode;
@@ -46,6 +45,7 @@ export class Mixer {
   constructor(
     private readonly ctx: BaseAudioContext,
     roomSound: AudioBuffer,
+    public volumes: Readonly<Volumes>,
   ) {
     const gain = (value: number, ...to: AudioNode[]) => {
       const node = ctx.createGain();
@@ -57,8 +57,8 @@ export class Mixer {
     const safety = ctx.createWaveShaper();
     safety.curve = safetyCurve();
     safety.connect(ctx.destination);
-    // Undoes the boost that browsers add to a compressor, and scales the mix to the curve.
-    const trim = gain(LIMITER_TRIM / REACH, safety);
+    // Browsers add about 4 dB after a compressor. Every level here was set with that included.
+    const trim = gain(1 / REACH, safety);
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = LIMITER.threshold;
     limiter.knee.value = LIMITER.knee;
@@ -133,4 +133,3 @@ export class Mixer {
 const FULL = 1.35;
 
 const LIMITER = { threshold: -9, knee: 6, ratio: 12 } as const;
-const LIMITER_TRIM = 1;

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Bank, LOOPS, makeSound, SOUND_NAMES } from '../src/audio/bank';
+import { type Bank, LOOPS, makeSound, SOUND_NAMES, type SoundName } from '../src/audio/bank';
 import { SoundEngine } from '../src/audio/engine';
 import { CEILING, safetyCurve } from '../src/audio/mixer';
 import {
@@ -142,15 +142,18 @@ describe('engine', () => {
         engine.update(scene);
       }
     };
-    /** Names of the sounds going right now. */
-    const heard = () =>
-      [...engine.player.playing].map((s) => {
-        const data = s.buffer!.getChannelData(0);
-        return SOUND_NAMES.find(
-          (n) => bank[n].length === data.length && bank[n][999] === data[999],
-        );
+    /** Every sound going right now, with how loud it is by the time it leaves the game. */
+    const sounds = () =>
+      [...audio.sources].map((source) => {
+        const data = source.buffer!.getChannelData(0);
+        const same = (n: SoundName) => bank[n].length === data.length && bank[n][999] === data[999];
+        const name = SOUND_NAMES.find(same)!;
+        return { name, rate: source.playbackRate.value, loud: source.loudness() };
       });
-    return { engine, match, scene, run, heard };
+    const heard = () => sounds().map((s) => s.name);
+    const loudness = (name: SoundName) =>
+      Math.max(0, ...sounds().flatMap((s) => (s.name === name ? [s.loud] : [])));
+    return { engine, match, scene, run, sounds, heard, loudness };
   };
   const RIDE_LOOPS = ['hum', 'sing', 'grind'] as const;
 
@@ -209,6 +212,103 @@ describe('engine', () => {
     expect(heard()).not.toContain('refused');
     engine.handle([{ type: 'pinchRefused', rider: 0 }]);
     expect(heard()).toContain('refused');
+  });
+
+  it('silences the ride but not menu blips while paused', () => {
+    const { engine, match, scene, run, loudness } = start();
+    run(SIM.match.countdown + 1);
+    match.round.riders[2]!.x = -50;
+    run(0.1);
+    expect(loudness('crash3')).toBeGreaterThan(0.1);
+    scene.paused = true;
+    run(0.1);
+    expect(loudness('crash3')).toBe(0);
+    engine.menu('move');
+    expect(loudness('menuMove')).toBeGreaterThan(0.1);
+  });
+
+  it('carries the music on from the chord it was paused in', () => {
+    const { scene, run, sounds } = start();
+    const chord = () =>
+      sounds()
+        .filter((s) => s.name === 'pad')
+        .map((s) => s.rate)
+        .sort();
+    run(SIM.match.countdown + 1);
+    const first = chord();
+    run(3.5);
+    const second = chord();
+    expect(second).not.toEqual(first);
+    scene.paused = true;
+    run(2);
+    scene.paused = false;
+    run(0.3);
+    expect(chord()).toEqual(second);
+  });
+
+  it('follows speed and glow', () => {
+    const { match, run, sounds, loudness } = start();
+    run(SIM.match.countdown + 0.5);
+    const [rider] = match.round.riders;
+    const hum = () => Math.max(...sounds().flatMap((s) => (s.name === 'hum' ? [s.rate] : [])));
+    const slow = hum();
+    expect(loudness('hum')).toBeGreaterThan(0.03);
+    expect(loudness('sing')).toBe(0);
+    expect(loudness('grind')).toBe(0);
+    // Glow is worked out afresh every step, so hold it in place.
+    Object.defineProperty(rider, 'ownGlow', { get: () => 1, set: () => {} });
+    Object.defineProperty(rider, 'rivalGlow', { get: () => 0.5, set: () => {} });
+    run(0.5);
+    expect(loudness('sing')).toBeGreaterThan(0.015);
+    expect(loudness('grind')).toBeGreaterThan(0.015);
+    expect(hum()).toBeGreaterThan(slow);
+  });
+
+  it('obeys each volume and mute', () => {
+    const { engine, run, loudness } = start();
+    run(SIM.match.countdown + 0.5);
+    const hum = loudness('hum');
+    const pad = loudness('pad');
+    expect(pad).toBeGreaterThan(0);
+    engine.setVolumes({ music: 0 });
+    expect(loudness('pad')).toBe(0);
+    expect(loudness('hum')).toBe(hum);
+    engine.setVolumes({ music: DEFAULT_VOLUMES.music, effects: 0 });
+    expect(loudness('pad')).toBe(pad);
+    expect(loudness('hum')).toBe(0);
+    engine.setVolumes({ effects: 1, muted: true });
+    expect(loudness('pad') + loudness('hum')).toBe(0);
+    engine.setVolumes({ muted: false });
+    expect(loudness('hum')).toBeGreaterThan(hum);
+  });
+
+  it('cuts the closing tune short for a rematch, and counts it in from three', () => {
+    const { match, scene, run, heard } = start(2);
+    match.scores[0] = 2;
+    run(SIM.match.countdown + 0.2);
+    match.round.riders[1]!.x = -50;
+    run(0.5);
+    expect(heard()).toContain('matchWin');
+    scene.match = new Match({ arena: field, riders: 2, seed: 2 });
+    run(0.4);
+    expect(heard()).not.toContain('matchWin');
+    expect(heard()).toContain('count');
+    // Leave during the first count. The next match must still count it.
+    scene.match = null;
+    run(1);
+    scene.match = new Match({ arena: field, riders: 2, seed: 3 });
+    run(0.1);
+    expect(heard()).toContain('count');
+  });
+
+  it('is not turned down by a rival doing the same thing', () => {
+    const { engine, run, loudness } = start();
+    run(SIM.match.countdown + 0.5);
+    engine.handle([{ type: 'breakReady', rider: 0 }]);
+    const alone = loudness('breakReady');
+    run(2);
+    engine.handle([1, 2, 0].map((rider) => ({ type: 'breakReady', rider })));
+    expect(loudness('breakReady')).toBe(alone);
   });
 
   it('does not pile up notes after a stall', () => {

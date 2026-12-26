@@ -2,7 +2,13 @@
 
 A flat, top-down light cycle arena for 2 to 4 players, human or computer. Your cycle never stops and leaves a solid wall of stained glass. Hit a wall, the arena edge or another cycle and you are out. The last one riding wins the round, and the first to 3 rounds wins the match.
 
-**In development.** There is no release to download yet. You can already play a match from source.
+**In development.** Early versions are ready to try.
+
+## Download
+
+Get the `.exe` or the `.zip` for 64-bit Windows from the [releases page](https://github.com/Gear-Box-Git/Glasswake/releases). Nothing is installed. Windows may warn that the game is unsigned: choose **More info**, then **Run anyway**.
+
+See [how to play](docs/how-to-play.md).
 
 ## Play from source
 
@@ -13,20 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the address it prints, then press 1 to 4 for the number of people playing. Computer rivals ride the other cycles.
-
-|        | Left       | Right       | Pinch    | Break      |
-| ------ | ---------- | ----------- | -------- | ---------- |
-| Pink   | A          | D           | W        | S          |
-| Yellow | Left arrow | Right arrow | Up arrow | Down arrow |
-| Mint   | J          | L           | I        | K          |
-| Lilac  | Keypad 4   | Keypad 6    | Keypad 8 | Keypad 5   |
-
-Playing alone, you can use either of the first two sets. Press P to pause.
-
-- **Pinch** briefly stops your wall, leaving a gap to ride through.
-- **Glow** beside your own wall makes you faster. A rival's glow slows you down.
-- **Break** charges while you ride close to walls. When it is full, use it to shatter the wall ahead.
+Open the address it prints.
 
 ## Work on it
 

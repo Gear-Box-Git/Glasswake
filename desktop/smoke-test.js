@@ -1,0 +1,147 @@
+// Starts a packaged game and checks that it draws, answers keys and keeps settings.
+// node smoke-test.js <the game's executable> <folder for screenshots>
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const [exe, shots = '.'] = process.argv.slice(2);
+if (!exe) throw new Error('Say which executable to start.');
+const PORT = 9333;
+const problems = [];
+mkdirSync(shots, { recursive: true });
+
+function check(ok, what) {
+  console.log(`${ok ? 'ok    ' : 'FAILED'} ${what}`);
+  if (!ok) problems.push(what);
+}
+
+async function until(what, seconds, attempt) {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const found = await attempt().catch(() => null);
+    if (found) return found;
+    if (Date.now() > end) throw new Error(`Gave up waiting for ${what}.`);
+    await sleep(200);
+  }
+}
+
+const listPages = async () => (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+
+/** Starts the game and talks to its page through Chromium's debugging port. */
+async function start() {
+  const game = spawn(exe, [`--remote-debugging-port=${PORT}`], { stdio: 'inherit' });
+  const exited = new Promise((done) => game.once('exit', done));
+  game.once('error', (error) => {
+    console.error(error);
+    process.exit(1);
+  });
+  // The single .exe unpacks itself first, which takes a while on a busy machine.
+  const target = await until('the game window', 120, async () =>
+    (await listPages()).find((p) => p.type === 'page'),
+  );
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((done, fail) => {
+    socket.onopen = done;
+    socket.onerror = fail;
+  });
+  const waiting = new Map();
+  let lastId = 0;
+  socket.onmessage = ({ data }) => {
+    const { id, result, error, method, params } = JSON.parse(data);
+    if (method === 'Runtime.exceptionThrown')
+      check(false, `script error: ${params.exceptionDetails.exception?.description}`);
+    if (!waiting.has(id)) return;
+    const { done, fail } = waiting.get(id);
+    waiting.delete(id);
+    if (error) fail(new Error(error.message));
+    else done(result);
+  };
+  const send = (method, params = {}) =>
+    new Promise((done, fail) => {
+      waiting.set(++lastId, { done, fail });
+      socket.send(JSON.stringify({ id: lastId, method, params }));
+    });
+  const run = async (expression) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description);
+    return result.value;
+  };
+  await send('Runtime.enable');
+  await until('the page', 30, () => run('document.readyState === "complete"'));
+
+  return {
+    run,
+    async press(key, code, keyCode) {
+      const event = { key, code, windowsVirtualKeyCode: keyCode };
+      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+    },
+    async shot(name) {
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(shots, `${basename(exe, '.exe')}-${name}.png`), data, 'base64');
+      return data;
+    },
+    async close() {
+      send('Page.close').catch(() => {});
+      const inTime = await Promise.race([exited.then(() => true), sleep(20_000, false)]);
+      check(inTime, 'closes when its window is closed');
+      if (!inTime) throw new Error('The game is still running.');
+    },
+  };
+}
+
+/** How many different colours are on the canvas. An empty one has a single colour. */
+const COLOURS_DRAWN = `new Promise((done) => requestAnimationFrame(() => {
+  const canvas = document.querySelector('canvas');
+  const small = new OffscreenCanvas(320, 180).getContext('2d');
+  small.drawImage(canvas, 0, 0, 320, 180);
+  done(new Set(new Uint32Array(small.getImageData(0, 0, 320, 180).data.buffer)).size);
+}))`;
+const FILLS_SCREEN = 'innerWidth === screen.width && innerHeight === screen.height';
+
+const first = await start();
+await sleep(1000);
+check((await first.run('document.title')) === 'Glasswake', 'opens the game page');
+check((await first.run(COLOURS_DRAWN)) > 20, 'draws the first screen');
+check((await first.run('typeof require + typeof process')) === 'undefinedundefined', 'no Node');
+check(
+  await first.run(
+    'fetch("https://example.com", { mode: "no-cors" }).then(() => false, () => true)',
+  ),
+  'cannot reach the network',
+);
+const before = await first.shot('1-start');
+await first.press('Enter', 'Enter', 13);
+await sleep(4000);
+const after = await first.shot('2-after-enter');
+check(before !== after, 'answers the Enter key');
+check((await first.run(COLOURS_DRAWN)) > 20, 'still draws after that');
+check(
+  await first.run('navigator.wakeLock.request("screen").then((l) => l.release()).then(() => true)'),
+  'may keep the screen on',
+);
+await first.press('F11', 'F11', 122);
+await sleep(2000);
+check(await first.run(FILLS_SCREEN), 'F11 fills the screen');
+await first.shot('3-full-screen');
+await first.run('localStorage.setItem("smoke-test", "kept")');
+await first.close();
+
+const second = await start();
+await sleep(2000);
+check((await second.run('localStorage.getItem("smoke-test")')) === 'kept', 'keeps settings');
+check(await second.run(FILLS_SCREEN), 'remembers full screen');
+await second.press('F11', 'F11', 122);
+await sleep(1000);
+check(!(await second.run(FILLS_SCREEN)), 'F11 goes back to a window');
+await second.run('localStorage.removeItem("smoke-test")');
+await second.close();
+
+if (problems.length > 0) process.exit(1);
+console.log(`${basename(exe)} works.`);
+process.exit(0);

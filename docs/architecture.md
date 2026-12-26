@@ -39,4 +39,4 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Menus and settings.** Each menu is a `Screen`. `MatchSetup` is what a menu hands to a match. `TitleScreen` is a stand-in to be replaced.
 
-**Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell loads that.
+**Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell in [`desktop/`](../desktop/README.md) loads that.

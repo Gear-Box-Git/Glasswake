@@ -1,0 +1,19 @@
+{
+  "name": "glasswake",
+  "productName": "Glasswake",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Glasswake, a light cycle game",
+  "author": "Gear-Box-Git",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --config electron-builder.config.js --publish never",
+    "smoke": "node smoke-test.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

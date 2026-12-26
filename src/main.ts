@@ -1,4 +1,5 @@
 import type { AppContext, Screen } from './app/screen';
+import { StayAwake } from './app/stay-awake';
 import { TitleScreen } from './app/title-screen';
 import { silence } from './audio/sound';
 import { Keyboard } from './input/keyboard';
@@ -22,6 +23,8 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('blur', () => screen.blur?.());
 
+const stayAwake = new StayAwake(navigator.wakeLock);
+
 let last = performance.now();
 function frame(now: number): void {
   // After a stall, carry on from where the game was instead of racing to catch up.
@@ -30,6 +33,7 @@ function frame(now: number): void {
   stage.fit();
   screen.frame(dt);
   app.sound.update(screen.liveMatch ?? null, dt);
+  stayAwake.update(Boolean(screen.liveMatch));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

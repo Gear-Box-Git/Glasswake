@@ -88,11 +88,13 @@ export class Effects {
     for (const f of this.flashes) this.drawFlash(ctx, f, reducedMotion);
     const drag = Math.exp(-3 * dt);
     for (const s of this.shards) {
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.vx *= drag;
-      s.vy *= drag;
-      s.angle += s.spin * dt;
+      if (!reducedMotion) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vx *= drag;
+        s.vy *= drag;
+        s.angle += s.spin * dt;
+      }
       ctx.globalAlpha = 1 - (s.age / s.life) ** 2;
       ctx.fillStyle = s.colour;
       ctx.beginPath();

@@ -23,10 +23,20 @@ const TRIM = [
   [1390, 180],
 ] as const;
 
-/** Trace the arena's floor: inside the edge and outside every block. Clip to it with 'evenodd'. */
-export function traceFloor(ctx: CanvasRenderingContext2D, def: ArenaDef): void {
+/**
+ * Keep drawing to the open floor: inside the edge and outside every block. Blocks are taken away one
+ * by one, so they may overlap each other or the edge.
+ */
+export function clipToFloor(ctx: CanvasRenderingContext2D, def: ArenaDef): void {
   ctx.beginPath();
-  for (const poly of [def.edge, ...def.blocks]) trace(ctx, poly);
+  trace(ctx, def.edge);
+  ctx.clip();
+  for (const block of def.blocks) {
+    ctx.beginPath();
+    ctx.rect(0, 0, STAGE.width, STAGE.height);
+    trace(ctx, block);
+    ctx.clip('evenodd');
+  }
 }
 
 /** Paint the parts of an arena that never change, once per arena and window size. */
@@ -47,10 +57,9 @@ export function paintFloor(def: ArenaDef, scale: number): HTMLCanvasElement {
   ctx.stroke();
 
   ctx.save();
-  traceFloor(ctx, def);
+  clipToFloor(ctx, def);
   ctx.fillStyle = COLOURS.floor;
-  ctx.fill('evenodd');
-  ctx.clip('evenodd');
+  ctx.fillRect(0, 0, STAGE.width, STAGE.height);
   const { fine, bold } = (FLOORS[def.id] ?? PATTERNS.plates)();
   ctx.lineCap = 'butt';
   ctx.lineWidth = 1.5;
@@ -63,7 +72,8 @@ export function paintFloor(def: ArenaDef, scale: number): HTMLCanvasElement {
 
 /** The deadly white line. It goes on after every effect, so that nothing hides it. */
 export function drawEdge(ctx: CanvasRenderingContext2D, def: ArenaDef): void {
-  traceFloor(ctx, def);
+  ctx.beginPath();
+  for (const poly of [def.edge, ...def.blocks]) trace(ctx, poly);
   ctx.strokeStyle = COLOURS.edge;
   ctx.lineWidth = SIM.edgeHalfWidth * 2;
   ctx.lineJoin = 'round';

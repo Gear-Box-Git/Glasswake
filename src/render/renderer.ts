@@ -5,7 +5,7 @@ import type { GameEvent } from '../sim/types';
 import { Cues, type Place, pinchReady } from './cues';
 import { type CycleLook, drawCycle, drawRearWheel } from './cycle';
 import { Effects } from './effects';
-import { drawEdge, paintFloor, traceFloor } from './floor';
+import { clipToFloor, drawEdge, paintFloor } from './floor';
 import { drawHud } from './hud';
 import { DEFAULT_OPTIONS, type RenderOptions } from './options';
 import { COLOURS } from './palette';
@@ -64,8 +64,7 @@ export class MatchRenderer {
     stage.begin(COLOURS.outside);
     ctx.drawImage(this.floor, 0, 0, STAGE.width, STAGE.height);
     ctx.save();
-    traceFloor(ctx, def);
-    ctx.clip('evenodd');
+    clipToFloor(ctx, def);
     this.walls.drawGlow(ctx);
     this.effects.draw(ctx, dt, reducedMotion);
     for (const { r, at } of riders) cues.draw(ctx, r, at, reducedMotion);

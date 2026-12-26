@@ -1,5 +1,5 @@
-import { BasicBot } from '../ai/basic-bot';
 import type { Controller } from '../ai/controller';
+import { DEFAULT_LEVEL } from '../ai/levels';
 import { KEY_LAYOUTS, type Keyboard, KeyboardController } from '../input/keyboard';
 
 /** Who rides one cycle. Any mix of keyboards, gamepads and rivals is a list of these. */
@@ -9,7 +9,10 @@ export interface Seat {
   createController(seed: number): Controller;
 }
 
-export const rivalSeat: Seat = { human: false, createController: (seed) => new BasicBot(seed) };
+export const rivalSeat: Seat = {
+  human: false,
+  createController: (seed) => DEFAULT_LEVEL.createController(seed),
+};
 
 /** Four cycles: people on the keyboard first, then rivals. */
 export function keyboardSeats(keyboard: Keyboard, humans: number): Seat[] {

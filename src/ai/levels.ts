@@ -1,0 +1,27 @@
+import { RIVALS } from '../sim/config';
+import type { Controller } from './controller';
+import { Rival } from './rival';
+
+export interface RivalLevel {
+  id: keyof typeof RIVALS;
+  name: string;
+  /** One line for the menu. */
+  about: string;
+  createController(seed: number): Controller;
+}
+
+const level = (id: RivalLevel['id'], name: string, about: string): RivalLevel => ({
+  id,
+  name,
+  about,
+  createController: (seed) => new Rival(seed, RIVALS[id]),
+});
+
+/** Every difficulty level, easiest first. */
+export const RIVAL_LEVELS: readonly RivalLevel[] = [
+  level('apprentice', 'Apprentice', 'Keeps its distance and never picks a fight'),
+  level('glazier', 'Glazier', 'Races its own glow and smashes through walls'),
+  level('master', 'Master', 'Reads the whole floor and boxes you in'),
+];
+
+export const DEFAULT_LEVEL = RIVAL_LEVELS[1]!;

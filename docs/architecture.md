@@ -11,7 +11,7 @@ The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` 
 | Folder       | Does                                   | Start at                            |
 | ------------ | -------------------------------------- | ----------------------------------- |
 | `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts` |
-| `src/ai`     | Computer rivals                        | `controller.ts`                     |
+| `src/ai`     | Computer rivals                        | `levels.ts`, `rival.ts`, `space.ts` |
 | `src/input`  | Human players                          | `keyboard.ts`                       |
 | `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`         |
 | `src/audio`  | Sound and music                        | `sound.ts`                          |
@@ -27,7 +27,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 ## Where each part plugs in
 
-**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Riders are listed as `Seat`s (`src/app/seats.ts`); a seat makes its own controller. `round.canHit` says whether a wall can crash a rider.
+**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a plain baseline for tests. The rivals people meet are `Rival`, one class with a set of numbers for each level (`RIVALS` in `config.ts`), listed for menus in `levels.ts`. `SpaceMap` tells them how much floor a ride leaves them. Riders are listed as `Seat`s (`src/app/seats.ts`); a seat makes its own controller. `round.canHit` says whether a wall can crash a rider.
 
 **Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Give it a `Seat`. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
 

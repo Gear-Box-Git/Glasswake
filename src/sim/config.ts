@@ -65,3 +65,91 @@ export const SIM = {
 
   match: { target: 3, countdown: 2.4, roundOver: 2.4 },
 } as const;
+
+/** How one difficulty level of computer rival rides. Times are seconds and distances arena units. */
+export interface RivalSkill {
+  /** How old its view of the other riders and their newest wall is. */
+  reaction: number;
+  /** Time between decisions. */
+  thinkEvery: number;
+  /** How far ahead it imagines riding. */
+  foresight: number;
+  /** How far away it can judge open space. */
+  sight: number;
+  /** How far its steering wanders, as a share of full lock. */
+  wobble: number;
+  /** How badly it can misjudge a choice. */
+  misjudge: number;
+  /** Extra room it likes to keep from anything deadly. */
+  margin: number;
+  /** How much it cares about keeping the most open floor for itself. */
+  spaceLove: number;
+  /** How much it wants to ride in its own glow, and to charge Break beside any wall. */
+  glowLove: number;
+  chargeLove: number;
+  /** How much it wants to take space away from the rider it is hunting. 0 never hunts. */
+  aggression: number;
+  /** A hunt lasts about this long, then it rests about as long as `huntRest`. */
+  huntFor: number;
+  huntRest: number;
+  /** How much better Break or a gap must make things before it is used. Infinity never uses it. */
+  breakAbove: number;
+  pinchAbove: number;
+}
+
+export const RIVALS = {
+  /** Keeps its distance and never picks a fight. Sees trouble late and near. */
+  apprentice: {
+    reaction: 0.35,
+    thinkEvery: 0.2,
+    foresight: 1.4,
+    sight: 260,
+    wobble: 0.25,
+    misjudge: 0.35,
+    margin: 12,
+    spaceLove: 0.7,
+    glowLove: 0,
+    chargeLove: 0,
+    aggression: 0,
+    huntFor: 0,
+    huntRest: 0,
+    breakAbove: 3,
+    pinchAbove: Infinity,
+  },
+  /** Races along its own glow, charges Break and spends it freely. Hunts in short bursts. */
+  glazier: {
+    reaction: 0.25,
+    thinkEvery: 0.13,
+    foresight: 2.4,
+    sight: 600,
+    wobble: 0.14,
+    misjudge: 0.12,
+    margin: 7,
+    spaceLove: 1.7,
+    glowLove: 0.35,
+    chargeLove: 0.5,
+    aggression: 0.35,
+    huntFor: 4,
+    huntRest: 6,
+    breakAbove: 0.35,
+    pinchAbove: 0.3,
+  },
+  /** Weighs up the whole floor, boxes riders in, and leaves itself ways out. */
+  master: {
+    reaction: 0.2,
+    thinkEvery: 0.07,
+    foresight: 3.4,
+    sight: 2000,
+    wobble: 0.06,
+    misjudge: 0.04,
+    margin: 4,
+    spaceLove: 2.5,
+    glowLove: 0.2,
+    chargeLove: 0.15,
+    aggression: 0.8,
+    huntFor: 8,
+    huntRest: 3,
+    breakAbove: 0.3,
+    pinchAbove: 0.2,
+  },
+} as const satisfies Record<string, RivalSkill>;

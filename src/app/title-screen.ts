@@ -1,67 +1,48 @@
 import type { Pad } from '../input/gamepad';
-import { KEY_LAYOUTS } from '../input/keyboard';
 import type { MenuAction } from '../input/menu-action';
-import { drawCycle } from '../render/cycle';
-import { drawText } from '../render/lettering';
-import { Logo } from '../render/logo';
-import { COLOURS, PLAYERS } from '../render/palette';
-import { STAGE } from '../render/view';
-import { ARENAS } from '../sim/arenas';
-import { MatchScreen } from './match-screen';
-import type { AppContext, Screen } from './screen';
-import { mixedSeats } from './seats';
+import { LOGO, Logo } from '../render/logo';
+import { HelpScreen } from './help-screen';
+import type { MenuItem } from './menu';
+import { MenuScreen } from './menu-screen';
+import { SettingsScreen } from './settings-screen';
+import { SetupScreen } from './setup-screen';
 
-/** A plain way in, until the real menus exist. */
-export class TitleScreen implements Screen {
+const WIDTH = 460;
+const onDesktop = () => navigator.userAgent.includes('Electron');
+
+/** The first thing a player sees. */
+export class TitleScreen extends MenuScreen {
+  protected readonly title = 'Glasswake';
   private readonly logo = new Logo();
-  private joined: Pad[] = [];
+  /** The gamepad behind the latest press, so that whoever chose Play gets a cycle. */
+  private pad: Pad | undefined;
 
-  constructor(private readonly app: AppContext) {}
-
-  action(action: MenuAction, pad?: Pad): void {
-    if (!pad) return;
-    const joined = this.joined.includes(pad);
-    if (action === 'back') this.joined = this.joined.filter((p) => p !== pad);
-    if (action === 'accept' && !joined && this.joined.length < 4) this.joined.push(pad);
-    if (action === 'pause' && joined) this.ride(0);
+  override action(action: MenuAction, pad?: Pad): void {
+    this.pad = pad;
+    super.action(action);
   }
 
-  key(code: string): void {
-    const humans = /^(?:Digit|Numpad)([0-4])$/.exec(code)?.[1];
-    const solo = code === 'Enter' || code === 'Space';
-    if (!humans && !solo) return;
-    this.ride(Number(humans ?? (this.joined.length > 0 ? 0 : 1)));
+  override pointer(x: number, y: number, press: boolean): void {
+    this.pad = undefined;
+    super.pointer(x, y, press);
   }
 
-  /** `humans` people on the keyboard, and everyone who joined with a gamepad. */
-  private ride(humans: number): void {
-    const seats = mixedSeats(this.app.keyboard, humans, this.joined);
-    this.app.go(new MatchScreen(this.app, { arena: ARENAS[0]!, seats }));
+  protected items(): MenuItem[] {
+    const { app } = this;
+    const items: MenuItem[] = [
+      { label: 'Play', choose: () => app.go(new SetupScreen(app, this.pad)) },
+      { label: 'How to play', choose: () => app.go(new HelpScreen(app, this)) },
+      { label: 'Settings', choose: () => app.go(new SettingsScreen(app, this)) },
+    ];
+    if (onDesktop()) items.push({ label: 'Quit', choose: () => window.close() });
+    return items;
   }
 
-  frame(): void {
-    this.joined = this.joined.filter((pad) => pad.connected);
-    const { stage } = this.app;
-    const { ctx } = stage;
-    const middle = STAGE.width / 2;
-    stage.begin(COLOURS.floor);
-    this.logo.draw(ctx, middle, 95, stage.scale);
-    PLAYERS.forEach((p, i) => {
-      const x = 260 + i * 300;
-      drawCycle(ctx, x, 362, 0, i, { size: 2.6 });
-      const { label } = KEY_LAYOUTS[i]!;
-      drawText(ctx, label, x + 83, 432, { size: 20, colour: p.colour, align: 'centre' });
-    });
-    const line = (text: string, y: number, size = 24) =>
-      drawText(ctx, text, middle, y, { size, colour: COLOURS.text, align: 'centre' });
-    line('PRESS 1, 2, 3 OR 4 FOR THE NUMBER OF PEOPLE PLAYING', 520, 28);
-    line('RIVALS FILL THE OTHER CYCLES. PRESS 0 TO WATCH THEM', 570, 20);
-    const { length } = this.joined;
-    const pads = `${length} CONTROLLER${length === 1 ? '' : 'S'} IN. START TO RIDE`;
-    line(length > 0 ? pads : 'CONTROLLERS: PRESS THE BOTTOM BUTTON TO JOIN', 605, 20);
-    line('KEYS ARE LEFT, RIGHT, PINCH, BREAK', 660);
-    line('PINCH LEAVES A GAP IN YOUR WALL', 705, 20);
-    line("YOUR OWN GLOW SPEEDS YOU UP. A RIVAL'S SLOWS YOU DOWN", 740, 20);
-    line('RIDE CLOSE TO WALLS TO CHARGE BREAK, THEN SMASH THE WALL AHEAD', 775, 20);
+  protected override layout(ctx: CanvasRenderingContext2D, middle: number, top: number): void {
+    const size = Math.min(0.75, (middle * 2 - 100) / LOGO.width);
+    this.logo.draw(ctx, middle, top + 250 - (LOGO.height * size) / 2, ctx.getTransform().a, size);
+    this.help(ctx, 'Leave a wall of light. Be the last one riding.', middle, top + 372);
+    this.menu.draw(ctx, middle - WIDTH / 2, top + 470, WIDTH);
+    this.help(ctx, 'Keyboard, mouse or controller', middle, top + 842);
   }
 }

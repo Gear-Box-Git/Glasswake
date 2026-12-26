@@ -123,10 +123,11 @@ export class Rival implements Controller {
     if (this.steps++ % REMEMBER_EVERY === 0) this.remember(round);
     this.wander += (this.wanderTo - this.wander) * SIM.dt * 4;
     if (this.wait-- <= 0) {
-      const every = this.skill.thinkEvery / SIM.dt;
+      const slack = round.time < RIVAL.opening ? RIVAL.openingSlack : 1;
+      const every = (this.skill.thinkEvery * slack) / SIM.dt;
       // An uneven rhythm, so rivals neither move in step nor all think at once.
       this.wait = Math.round(every * this.rng.range(0.7, 1.3));
-      this.wanderTo = this.rng.range(-1, 1) * this.skill.wobble;
+      this.wanderTo = this.rng.range(-1, 1) * this.skill.wobble * slack;
       this.input = this.decide(round, me);
     }
     const { steer, pinch, brk } = this.input;

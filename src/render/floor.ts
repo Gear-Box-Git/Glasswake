@@ -1,7 +1,7 @@
 import type { ArenaDef } from '../sim/arena';
 import { SIM } from '../sim/config';
 import type { Vec } from '../sim/geometry';
-import { FLOORS, PATTERNS } from './floor-patterns';
+import { FLOORS, type FloorPattern, PATTERNS } from './floor-patterns';
 import { COLOURS } from './palette';
 import { createLayer, STAGE } from './view';
 
@@ -60,14 +60,18 @@ export function paintFloor(def: ArenaDef, scale: number): HTMLCanvasElement {
   clipToFloor(ctx, def);
   ctx.fillStyle = COLOURS.floor;
   ctx.fillRect(0, 0, STAGE.width, STAGE.height);
-  const { fine, bold } = (FLOORS[def.id] ?? PATTERNS.plates)();
+  drawPattern(ctx, (FLOORS[def.id] ?? PATTERNS.plates)());
+  ctx.restore();
+  return ctx.canvas;
+}
+
+export function drawPattern(ctx: CanvasRenderingContext2D, { fine, bold }: FloorPattern): void {
+  ctx.strokeStyle = COLOURS.floorLine;
   ctx.lineCap = 'butt';
   ctx.lineWidth = 1.5;
   ctx.stroke(fine);
   ctx.lineWidth = 4;
   ctx.stroke(bold);
-  ctx.restore();
-  return ctx.canvas;
 }
 
 /** The deadly white line. It goes on after every effect, so that nothing hides it. */

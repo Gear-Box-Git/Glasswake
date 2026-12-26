@@ -39,7 +39,7 @@ export const SIM = {
 
   glow: {
     /** How far a wall's glow reaches, from the middle of the wall. The drawn glow matches it. */
-    radius: 56,
+    radius: 64,
     /** Glow is at full strength inside this share of the radius, then fades out. */
     core: 0.6,
     ownBoost: 0.45,
@@ -50,7 +50,7 @@ export const SIM = {
 
   break: {
     /** Seconds of riding right beside a wall to fill the meter. */
-    fillTime: 3,
+    fillTime: 1.5,
     /** A wall must lie across your path within this distance of the front wheel. */
     reach: 150,
     /** The cleared lane runs on past `reach`, so a wall met at a shallow angle is fully cut. */
@@ -72,21 +72,23 @@ export const SIM = {
     curve: 1.4,
   },
 
-  /** `rejoin` is the count before riding on after a lost controller is back. */
-  match: { target: 3, countdown: 2.4, roundOver: 2.4, rejoin: 2.4 },
+  /** `resume` is the count before riding on after a pause, `rejoin` after a lost controller is back. */
+  match: { target: 3, countdown: 2.4, roundOver: 2.4, resume: 0.9, rejoin: 2.4 },
 } as const;
 
 /** What every computer rival has in common, whatever its level. */
 export const RIVAL = {
   /** Nobody hunts or pinches during the opening, so riders spread out first. */
   opening: 5,
+  /** Everyone pays more attention then: this scales the time between decisions and the wobble. */
+  openingSlack: 0.6,
   /** Riders further away than this are left alone, unless only two are left. */
   huntRange: 650,
   /** Riders leave each other this much space, and most of all in the opening. */
   elbowRoom: 260,
   crowding: { opening: 2, later: 0.5 },
   /** How much more it minds someone on its right, whom it gives way to. */
-  giveWay: 1.8,
+  giveWay: 1.5,
   /** How far to each side it expects others might turn during the opening. */
   fan: 0.6,
   /** The one being hunted still gets this share of it, or hunts would end in head-on crashes. */
@@ -140,13 +142,13 @@ export interface RivalSkill {
 export const RIVALS = {
   /** Keeps its distance and never picks a fight. Sees trouble late and near. */
   apprentice: {
-    reaction: 0.4,
-    thinkEvery: 0.22,
+    reaction: 0.45,
+    thinkEvery: 0.3,
     foresight: 1.4,
     sight: 260,
-    wobble: 0.25,
-    misjudge: 0.45,
-    margin: 12,
+    wobble: 0.4,
+    misjudge: 0.6,
+    margin: 9,
     spaceLove: 0.7,
     glowLove: 0,
     chargeLove: 0,
@@ -158,14 +160,14 @@ export const RIVALS = {
   },
   /** Races along its own glow, charges Break and spends it freely. Hunts in short bursts. */
   glazier: {
-    reaction: 0.25,
-    thinkEvery: 0.13,
+    reaction: 0.27,
+    thinkEvery: 0.14,
     foresight: 2.8,
     sight: 1000,
-    wobble: 0.14,
-    misjudge: 0.12,
-    margin: 7,
-    spaceLove: 2.1,
+    wobble: 0.1,
+    misjudge: 0.07,
+    margin: 5,
+    spaceLove: 3,
     glowLove: 1.6,
     chargeLove: 1,
     aggression: 0.35,
@@ -180,9 +182,9 @@ export const RIVALS = {
     thinkEvery: 0.05,
     foresight: 3.4,
     sight: 2000,
-    wobble: 0.06,
-    misjudge: 0.04,
-    margin: 6,
+    wobble: 0.04,
+    misjudge: 0.03,
+    margin: 5,
     spaceLove: 4,
     glowLove: 0.6,
     chargeLove: 0.15,
@@ -190,6 +192,6 @@ export const RIVALS = {
     huntFor: 8,
     huntRest: 3,
     breakAbove: 0.3,
-    pinchAbove: 0.2,
+    pinchAbove: 0.4,
   },
 } as const satisfies Record<string, RivalSkill>;

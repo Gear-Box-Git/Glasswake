@@ -14,12 +14,14 @@ export function drawPanel(
   y: number,
   w: number,
   h: number,
+  fill: string = COLOURS.outline,
+  line: string = COLOURS.edge,
 ): void {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
-  ctx.fillStyle = COLOURS.outline;
+  ctx.fillStyle = fill;
   ctx.fill();
-  ctx.strokeStyle = COLOURS.edge;
+  ctx.strokeStyle = line;
   ctx.lineWidth = 4;
   ctx.stroke();
 }

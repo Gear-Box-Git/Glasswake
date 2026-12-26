@@ -8,6 +8,9 @@ export function createLayer(width: number, height: number): CanvasRenderingConte
   return canvas.getContext('2d')!;
 }
 
+/** Menus need at least this much room, and are given more in whichever direction is spare. */
+const MENU = { width: 1000, height: 900 } as const;
+
 export class Stage {
   readonly ctx: CanvasRenderingContext2D;
   /** Real pixels per stage unit. */
@@ -40,5 +43,39 @@ export class Stage {
     this.ctx.fillStyle = colour;
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     this.ctx.setTransform(this.scale, 0, 0, this.scale, this.offsetX, this.offsetY);
+  }
+
+  /** The window size in real pixels. */
+  get pixels(): { width: number; height: number } {
+    return { width: this.canvas.width, height: this.canvas.height };
+  }
+
+  private get menuScale(): number {
+    const { width, height } = this.canvas;
+    return Math.min(width / MENU.width, height / MENU.height);
+  }
+
+  /**
+   * Set the transform for a menu and return how much room it has. Unlike the stage, this fills
+   * the window, so text stays large in tall and square windows.
+   */
+  beginMenu(): { width: number; height: number } {
+    const k = this.menuScale;
+    this.ctx.setTransform(k, 0, 0, k, 0, 0);
+    return { width: this.canvas.width / k, height: this.canvas.height / k };
+  }
+
+  /** Where a mouse position on the page falls in menu units. */
+  toMenu(clientX: number, clientY: number): { x: number; y: number } {
+    const k = this.menuScale;
+    const box = this.canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - box.left) * this.canvas.width) / box.width / k,
+      y: ((clientY - box.top) * this.canvas.height) / box.height / k,
+    };
+  }
+
+  setCursor(shown: boolean): void {
+    this.canvas.style.cursor = shown ? 'default' : 'none';
   }
 }

@@ -1,6 +1,7 @@
 import type { Sound } from '../audio/sound';
 import type { Keyboard } from '../input/keyboard';
 import type { Stage } from '../render/view';
+import type { Match } from '../sim/match';
 
 /** What every screen can use. */
 export interface AppContext {
@@ -13,6 +14,8 @@ export interface AppContext {
 
 /** One screen at a time is showing: the title, a match, and later menus and settings. */
 export interface Screen {
+  /** A match for sound to follow. Leave it out, or null, when nothing is being ridden. */
+  readonly liveMatch?: Match | null;
   /** A key was pressed. Held keys do not repeat. */
   key?(code: string): void;
   /** The window lost focus. */

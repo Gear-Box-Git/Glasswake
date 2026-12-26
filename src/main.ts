@@ -29,6 +29,7 @@ function frame(now: number): void {
   last = now;
   stage.fit();
   screen.frame(dt);
+  app.sound.update(screen.liveMatch ?? null, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

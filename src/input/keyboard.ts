@@ -17,22 +17,32 @@ export const KEY_LAYOUTS: readonly KeyLayout[] = [
   { label: 'PAD 4 6 8 5', left: 'Numpad4', right: 'Numpad6', pinch: 'Numpad8', brk: 'Numpad5' },
 ];
 
-/** Which keys are down right now. */
+/** Which keys are down. A tap too quick to span a simulation step still counts for one. */
 export class Keyboard {
   private readonly down = new Set<string>();
+  private readonly tapped = new Set<string>();
 
-  constructor(target: Window) {
+  constructor(target: Pick<Window, 'addEventListener'>) {
     target.addEventListener('keydown', (e) => {
+      if (!e.repeat) this.tapped.add(e.code);
       this.down.add(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     target.addEventListener('keyup', (e) => this.down.delete(e.code));
     // A key let go while another window has focus never reports it.
-    target.addEventListener('blur', () => this.down.clear());
+    target.addEventListener('blur', () => {
+      this.down.clear();
+      this.tapped.clear();
+    });
   }
 
   isDown(code: string): boolean {
-    return this.down.has(code);
+    return this.down.has(code) || this.tapped.has(code);
+  }
+
+  /** Forget taps. Called once a simulation step has seen them. */
+  endStep(): void {
+    this.tapped.clear();
   }
 }
 

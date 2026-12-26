@@ -1,5 +1,5 @@
 import { SIM } from '../sim/config';
-import type { WallField, WallSegment } from '../sim/walls';
+import type { Box, WallField, WallSegment } from '../sim/walls';
 import { COLOURS, PLAYERS } from './palette';
 import { createLayer, STAGE } from './view';
 
@@ -36,14 +36,15 @@ const dim = (hex: string, k: number) => {
 
 /**
  * All walls and their glow, kept as pictures. Each frame only draws the wall laid since the last
- * one, so a crowded round costs no more than an empty one. A shatter repaints everything once.
+ * one, so a crowded round costs no more than an empty one. A shatter repaints only its own area.
  */
 export class WallLayer {
   private readonly outline: CanvasRenderingContext2D;
   private readonly glass: CanvasRenderingContext2D;
   private readonly glow: CanvasRenderingContext2D;
   private drawn = 0;
-  private revision = 0;
+  /** How many cuts have been repaired. */
+  private repaired = 0;
   /** Where each rider's painted wall ends, to tell a joined segment from a new stretch. */
   private lastEnd: number[] = [];
 
@@ -59,33 +60,71 @@ export class WallLayer {
     this.outline = layer(scale);
     this.glass = layer(scale);
     this.glow = layer(GLOW_SCALE);
-    this.clear();
-  }
-
-  private clear(): void {
-    for (const ctx of [this.outline, this.glass]) ctx.clearRect(0, 0, STAGE.width, STAGE.height);
-    this.glow.globalCompositeOperation = 'source-over';
     this.glow.fillStyle = '#000';
     this.glow.fillRect(0, 0, STAGE.width, STAGE.height);
     // Keeping the brighter of old and new lets glow grow bit by bit without seams or build-up.
     this.glow.globalCompositeOperation = 'lighten';
-    this.drawn = 0;
-    this.lastEnd = [];
+    // Start with whatever already stands. That happens when the window changes size mid-round.
+    this.repaired = walls.cuts.length;
+    this.drawn = walls.segments.length;
+    for (const id of PLAYERS.keys())
+      for (const run of walls.runs(id)) {
+        run.forEach((s, i) => {
+          this.paint(s, i > 0);
+        });
+        this.lastEnd[id] = run.at(-1)!.s1;
+      }
   }
 
   update(): void {
-    const { segments, revision } = this.walls;
-    if (revision !== this.revision) {
-      this.clear();
-      this.revision = revision;
-      // Oldest first for each rider, so the panes overlap the same way as when first laid.
-      const runs = PLAYERS.flatMap((_, id) => this.walls.runs(id));
-      for (const run of runs) for (const s of run) this.paint(s);
-    } else {
-      for (let i = this.drawn; i < segments.length; i++)
-        if (segments[i]!.alive) this.paint(segments[i]!);
+    const { segments, cuts } = this.walls;
+    for (; this.drawn < segments.length; this.drawn++) {
+      const s = segments[this.drawn]!;
+      if (!s.alive) continue;
+      this.paint(s, this.lastEnd[s.owner] === s.s0);
+      this.lastEnd[s.owner] = s.s1;
     }
-    this.drawn = segments.length;
+    if (this.repaired === cuts.length) return;
+    const runs = PLAYERS.flatMap((_, id) => this.walls.runs(id));
+    for (; this.repaired < cuts.length; this.repaired++) this.repair(cuts[this.repaired]!, runs);
+    // A wall that lost its newest end starts again with a rounded tip.
+    this.lastEnd = [];
+    for (const run of runs) this.lastEnd[run[0]!.owner] = run.at(-1)!.s1;
+  }
+
+  /** Clear the area around a shatter and paint what still stands there. */
+  private repair(cut: Box, runs: readonly WallSegment[][]): void {
+    const pad = SIM.glow.radius + 4;
+    const layers = [this.outline, this.glass, this.glow];
+    for (const ctx of layers) {
+      // Whole pixels, so the edge of the repair does not show.
+      const k = ctx.getTransform().a;
+      const x = Math.floor((cut.x0 - pad) * k) / k;
+      const y = Math.floor((cut.y0 - pad) * k) / k;
+      const w = Math.ceil((cut.x1 + pad - x) * k) / k;
+      const h = Math.ceil((cut.y1 + pad - y) * k) / k;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      if (ctx === this.glow) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x, y, w, h);
+        ctx.globalCompositeOperation = 'lighten';
+      } else ctx.clearRect(x, y, w, h);
+    }
+    const far = pad * 2;
+    for (const run of runs)
+      run.forEach((s, i) => {
+        const near =
+          Math.max(s.ax, s.bx) > cut.x0 - far &&
+          Math.min(s.ax, s.bx) < cut.x1 + far &&
+          Math.max(s.ay, s.by) > cut.y0 - far &&
+          Math.min(s.ay, s.by) < cut.y1 + far;
+        if (near) this.paint(s, i > 0);
+      });
+    for (const ctx of layers) ctx.restore();
   }
 
   private line(
@@ -104,7 +143,8 @@ export class WallLayer {
     ctx.stroke();
   }
 
-  private paint(s: WallSegment): void {
+  /** `joined` is true when the segment carries straight on from one already painted. */
+  private paint(s: WallSegment, joined: boolean): void {
     const { colour } = PLAYERS[s.owner]!;
     const { radius } = SIM.glow;
     for (let i = 1; i <= GLOW_BANDS; i++) {
@@ -115,8 +155,6 @@ export class WallLayer {
 
     const pane = paneAt(s.owner, s.s0);
     const next = paneAt(s.owner, s.s1);
-    const joined = this.lastEnd[s.owner] === s.s0;
-    this.lastEnd[s.owner] = s.s1;
     // The far tip is always rounded. The next segment, if there is one, covers it.
     this.dot(s.owner, next, s.bx, s.by);
     if (!joined) this.dot(s.owner, pane, s.ax, s.ay);

@@ -1,6 +1,4 @@
-import { BasicBot } from '../ai/basic-bot';
 import type { Controller } from '../ai/controller';
-import { KEY_LAYOUTS, KeyboardController } from '../input/keyboard';
 import { drawPanel } from '../render/hud';
 import { drawText, textWidth } from '../render/lettering';
 import { COLOURS, PLAYERS } from '../render/palette';
@@ -10,13 +8,15 @@ import type { ArenaDef } from '../sim/arena';
 import { SIM } from '../sim/config';
 import { Match } from '../sim/match';
 import type { AppContext, Screen } from './screen';
+import type { Seat } from './seats';
 import { TitleScreen } from './title-screen';
 
 export interface MatchSetup {
   arena: ArenaDef;
-  /** Riders 0 up to this number are people; the rest are computer rivals. 0 is just to watch. */
-  humans: number;
-  riders: number;
+  /** Two to four. The position in the list is the rider's id, and so its colour. */
+  seats: readonly Seat[];
+  /** Round wins needed. Defaults to 3. */
+  target?: number;
 }
 
 /** Plays one match: turns frames into fixed simulation steps and passes events on. */
@@ -33,14 +33,16 @@ export class MatchScreen implements Screen {
     private readonly setup: MatchSetup,
   ) {
     const seed = Math.floor(Math.random() * 2 ** 32);
-    this.match = new Match({ arena: setup.arena, riders: setup.riders, seed });
-    this.humans = Array.from({ length: setup.humans }, (_, i) => i);
-    this.controllers = Array.from({ length: setup.riders }, (_, i) => {
-      if (i >= setup.humans) return new BasicBot(seed + i);
-      const layouts = setup.humans === 1 ? KEY_LAYOUTS.slice(0, 2) : [KEY_LAYOUTS[i]!];
-      return new KeyboardController(app.keyboard, layouts);
-    });
+    const { arena, seats, target } = setup;
+    this.match = new Match({ arena, riders: seats.length, seed, target });
+    this.humans = seats.flatMap((seat, i) => (seat.human ? [i] : []));
+    this.controllers = seats.map((seat, i) => seat.createController(seed + i));
     this.renderer = new MatchRenderer(app.stage, this.match, this.humans);
+  }
+
+  /** The match being ridden, or null while paused. */
+  get liveMatch(): Match | null {
+    return this.paused ? null : this.match;
   }
 
   key(code: string): void {
@@ -48,12 +50,18 @@ export class MatchScreen implements Screen {
     if (match.phase === 'matchOver') {
       if (code === 'Enter') app.go(new MatchScreen(app, this.setup));
       if (code === 'Escape') app.go(new TitleScreen(app));
-    } else if (code === 'Escape' || code === 'KeyP') this.paused = !this.paused;
+    } else if (code === 'Escape' || code === 'KeyP') this.setPaused(!this.paused);
     else if (this.paused && code === 'KeyQ') app.go(new TitleScreen(app));
   }
 
+  private setPaused(paused: boolean): void {
+    this.paused = paused;
+    // Keys tapped while paused are not meant for the ride.
+    this.app.keyboard.endStep();
+  }
+
   blur(): void {
-    if (this.match.phase !== 'matchOver') this.paused = true;
+    if (this.match.phase !== 'matchOver') this.setPaused(true);
   }
 
   frame(dt: number): void {
@@ -64,11 +72,11 @@ export class MatchScreen implements Screen {
         const riding = match.phase === 'riding';
         const inputs = riding ? this.controllers.map((c, i) => c.think(match.round, i)) : [];
         const events = match.step(inputs);
+        this.app.keyboard.endStep();
         this.renderer.handle(events);
         this.app.sound.handle(events);
       }
     }
-    this.app.sound.update(this.paused ? null : match, dt);
     const moving = match.phase === 'riding' && !this.paused;
     this.renderer.draw(moving ? this.owed / SIM.dt : 1, this.paused ? 0 : dt);
     this.drawMessage();

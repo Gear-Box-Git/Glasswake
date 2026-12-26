@@ -15,8 +15,8 @@ export const SIM = {
     steerRate: 12,
     /** Rear axle to front axle. The rear axle is where the wall comes out. */
     length: 64,
-    /** Half the width of the wheels. The handlebars never crash into anything. */
-    radius: 5,
+    /** Half the width that crashes: a wheel with its outline. The handlebars never crash. */
+    radius: 8,
   },
 
   wall: {
@@ -33,15 +33,15 @@ export const SIM = {
 
   pinch: {
     /** A gap is measured in distance, so it is always the same size however fast you ride. */
-    gap: 90,
+    gap: 110,
     cooldown: 2.5,
   },
 
   glow: {
     /** How far a wall's glow reaches, from the middle of the wall. The drawn glow matches it. */
-    radius: 42,
+    radius: 56,
     /** Glow is at full strength inside this share of the radius, then fades out. */
-    core: 0.5,
+    core: 0.6,
     ownBoost: 0.45,
     rivalDrag: 0.3,
     /** Your newest wall gives you nothing, or you would always be sped up by your own tail. */
@@ -51,8 +51,10 @@ export const SIM = {
   break: {
     /** Seconds of riding right beside a wall to fill the meter. */
     fillTime: 3,
-    /** How far ahead of the front wheel the shatter reaches, and half its width. */
+    /** A wall must lie across your path within this distance of the front wheel. */
     reach: 150,
+    /** The cleared lane runs on past `reach`, so a wall met at a shallow angle is fully cut. */
+    runOn: 120,
     halfWidth: 46,
     /** Scraps of wall shorter than this are cleared away with the rest. */
     minScrap: 14,

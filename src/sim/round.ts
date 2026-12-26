@@ -185,10 +185,12 @@ export class Round {
 
   private useButtons(r: Rider, input: RiderInput, events: GameEvent[]): void {
     const held = this.held[r.id]!;
-    if (input.pinch && !held.pinch && r.pinchLeft === 0 && r.pinchCooldown === 0) {
-      this.extendWall(r, true);
-      r.pinchLeft = SIM.pinch.gap;
-      events.push({ type: 'pinchStart', rider: r.id, x: r.x, y: r.y });
+    if (input.pinch && !held.pinch) {
+      if (r.pinchLeft === 0 && r.pinchCooldown === 0) {
+        this.extendWall(r, true);
+        r.pinchLeft = SIM.pinch.gap;
+        events.push({ type: 'pinchStart', rider: r.id, x: r.x, y: r.y });
+      } else events.push({ type: 'pinchRefused', rider: r.id });
     }
     if (input.brk && !held.brk) this.tryBreak(r, events);
     held.pinch = input.pinch;
@@ -200,17 +202,30 @@ export class Round {
       events.push({ type: 'breakRefused', rider: r.id, reason: 'charge' });
       return;
     }
-    const { reach, halfWidth } = SIM.break;
+    const { reach, runOn, halfWidth } = SIM.break;
     const x = frontX(r);
     const y = frontY(r);
-    const liveEnds = this.pens.map((p) => p.s);
-    const pieces = this.walls.cutLane(x, y, r.heading, reach, halfWidth, liveEnds);
-    if (pieces.length === 0) {
+    // Only spend the meter on a wall that is really in the way.
+    const blocked = this.walls.touching(
+      x,
+      y,
+      x + Math.cos(r.heading) * reach,
+      y + Math.sin(r.heading) * reach,
+      SIM.rider.radius + SIM.wall.halfWidth,
+      (s) => this.canHit(r, s),
+    );
+    if (!blocked) {
       events.push({ type: 'breakRefused', rider: r.id, reason: 'noWall' });
       return;
     }
+    const pieces = this.walls.cutLane(x, y, r.heading, reach + runOn, halfWidth);
     r.charge = 0;
     events.push({ type: 'break', rider: r.id, x, y, heading: r.heading, pieces });
+  }
+
+  /** Whether a wall can crash a rider. The bit still coming off their own wheel cannot. */
+  canHit(r: Rider, s: WallSegment): boolean {
+    return s.owner !== r.id || s.s1 < r.travelled - SIM.wall.ownGrace;
   }
 
   private crashCause(r: Rider, living: readonly Rider[]): CrashCause | null {
@@ -220,13 +235,8 @@ export class Round {
     if (this.arena.distanceToSegment(r.x, r.y, fx, fy) < radius + SIM.edgeHalfWidth)
       return { kind: 'edge' };
 
-    const wall = this.walls.touching(
-      r.x,
-      r.y,
-      fx,
-      fy,
-      radius + SIM.wall.halfWidth,
-      (s) => s.owner !== r.id || s.s1 < r.travelled - SIM.wall.ownGrace,
+    const wall = this.walls.touching(r.x, r.y, fx, fy, radius + SIM.wall.halfWidth, (s) =>
+      this.canHit(r, s),
     );
     if (wall) return { kind: 'wall', owner: wall.owner };
 

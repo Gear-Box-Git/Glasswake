@@ -66,12 +66,7 @@ export class BasicBot implements Controller {
       y += Math.sin(heading) * me.speed * TICK;
       const fx = x + Math.cos(heading) * SIM.rider.length;
       const fy = y + Math.sin(heading) * SIM.rider.length;
-      const wall = round.walls.distance(
-        fx,
-        fy,
-        80,
-        (s) => s.owner !== me.id || s.s1 < me.travelled - SIM.wall.ownGrace,
-      );
+      const wall = round.walls.distance(fx, fy, 80, (s) => round.canHit(me, s));
       room = Math.min(80, wall, round.arena.distance(fx, fy));
       if (room < clear) break;
       for (const o of round.riders)

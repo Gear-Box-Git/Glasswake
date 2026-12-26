@@ -1,8 +1,18 @@
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
+/** Browsers refuse module scripts in a page opened from disk, so ship one classic script instead. */
+const openFromDisk: Plugin = {
+  name: 'open-from-disk',
+  apply: 'build',
+  enforce: 'post',
+  transformIndexHtml: (html) =>
+    html.replace('type="module" crossorigin', 'defer').replaceAll(' crossorigin', ''),
+};
+
 export default defineConfig({
-  // Relative paths, so the build also works when a desktop shell opens it from disk.
   base: './',
-  build: { target: 'es2023' },
+  plugins: [openFromDisk],
+  build: { target: 'es2023', rolldownOptions: { output: { format: 'iife' } } },
   test: { include: ['tests/**/*.test.ts'] },
 });

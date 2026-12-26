@@ -23,13 +23,13 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 ## Walls
 
-`WallField.segments` only grows. `revision` changes when wall is shattered. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints everything when the revision changes.
+`WallField.segments` only grows. `cuts` gains an area whenever wall is shattered. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints only the area of each new cut.
 
 ## Where each part plugs in
 
-**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. `MatchScreen` creates the controllers.
+**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Riders are listed as `Seat`s (`src/app/seats.ts`); a seat makes its own controller. `round.canHit` says whether a wall can crash a rider.
 
-**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
+**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Give it a `Seat`. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
 
 **Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
 

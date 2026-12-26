@@ -6,6 +6,7 @@ import { STAGE } from '../render/view';
 import { ARENAS } from '../sim/arenas';
 import { MatchScreen } from './match-screen';
 import type { AppContext, Screen } from './screen';
+import { keyboardSeats } from './seats';
 
 /** A plain way in, until the real menus exist. */
 export class TitleScreen implements Screen {
@@ -15,8 +16,8 @@ export class TitleScreen implements Screen {
     const humans = /^(?:Digit|Numpad)([0-4])$/.exec(code)?.[1];
     const solo = code === 'Enter' || code === 'Space';
     if (!humans && !solo) return;
-    const setup = { arena: ARENAS[0]!, humans: Number(humans ?? 1), riders: 4 };
-    this.app.go(new MatchScreen(this.app, setup));
+    const seats = keyboardSeats(this.app.keyboard, Number(humans ?? 1));
+    this.app.go(new MatchScreen(this.app, { arena: ARENAS[0]!, seats }));
   }
 
   frame(): void {

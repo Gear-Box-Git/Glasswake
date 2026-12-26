@@ -24,6 +24,8 @@ export type GameEvent =
   | { type: 'roundStart'; round: number }
   | { type: 'pinchStart'; rider: number; x: number; y: number }
   | { type: 'pinchEnd'; rider: number; x: number; y: number }
+  /** Pinch was pressed during a gap or its rest. */
+  | { type: 'pinchRefused'; rider: number }
   | { type: 'breakReady'; rider: number }
   | { type: 'break'; rider: number; x: number; y: number; heading: number; pieces: BrokenPiece[] }
   /** Break was pressed with an empty meter or with no wall in reach. Nothing was spent. */

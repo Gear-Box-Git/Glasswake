@@ -22,13 +22,21 @@ const CELL = 48;
 const cellOf = (v: number) => Math.floor(v / CELL);
 const keyOf = (cx: number, cy: number) => (cx + 512) * 4096 + (cy + 512);
 
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 /**
- * Every wall in the round. `segments` only grows, and `revision` goes up whenever existing wall is
- * removed, so a renderer can draw just the new segments until the revision changes.
+ * Every wall in the round. `segments` and `cuts` only grow. A renderer can draw just the new
+ * segments, and repaint just the area of each new cut.
  */
 export class WallField {
   readonly segments: WallSegment[] = [];
-  revision = 0;
+  /** The area of every shatter so far. All wall that was removed lies inside one. */
+  readonly cuts: Box[] = [];
   private readonly grid = new Map<number, WallSegment[]>();
 
   add(seg: Omit<WallSegment, 'alive'>): WallSegment {
@@ -104,18 +112,8 @@ export class WallField {
     return hit;
   }
 
-  /**
-   * Cut a clean lane through every wall in it. `liveEnds` holds, for each rider, how far along its
-   * newest wall ends, so that a short but still growing wall is not mistaken for a scrap.
-   */
-  cutLane(
-    ox: number,
-    oy: number,
-    angle: number,
-    length: number,
-    halfWidth: number,
-    liveEnds: readonly number[],
-  ): BrokenPiece[] {
+  /** Cut a clean lane through every wall in it, and clear away any tiny scraps left beside it. */
+  cutLane(ox: number, oy: number, angle: number, length: number, halfWidth: number): BrokenPiece[] {
     const reach = Math.hypot(length, halfWidth);
     const cuts = new Map<WallSegment, [number, number]>();
     this.near(ox, oy, ox, oy, reach, (s) => {
@@ -126,13 +124,17 @@ export class WallField {
     if (cuts.size === 0) return [];
 
     const pieces: BrokenPiece[] = [];
-    const owners = new Set<number>();
+    const removed = [...cuts.keys()];
+    /** Where the cut left new ends, for each owner. */
+    const ends = new Map<number, Set<number>>();
     for (const [s, [t0, t1]] of cuts) {
       s.alive = false;
-      owners.add(s.owner);
+      const at = (t: number) => s.s0 + (s.s1 - s.s0) * t;
+      const own = ends.get(s.owner) ?? new Set<number>();
+      ends.set(s.owner, own);
+      own.add(at(t0)).add(at(t1));
       const x = (t: number) => s.ax + (s.bx - s.ax) * t;
       const y = (t: number) => s.ay + (s.by - s.ay) * t;
-      const at = (t: number) => s.s0 + (s.s1 - s.s0) * t;
       const mid = (t0 + t1) / 2;
       pieces.push({ x: x(mid), y: y(mid), owner: s.owner });
       if (t0 > 0)
@@ -156,24 +158,28 @@ export class WallField {
           s1: s.s1,
         });
     }
-    for (const owner of owners) this.clearScraps(owner, liveEnds[owner]!, pieces);
+    for (const [owner, own] of ends) removed.push(...this.clearScraps(owner, own));
     for (const [key, cell] of this.grid) {
       const kept = cell.filter((s) => s.alive);
       if (kept.length !== cell.length) this.grid.set(key, kept);
     }
-    this.revision++;
+    this.cuts.push({
+      x0: Math.min(...removed.flatMap((s) => [s.ax, s.bx])),
+      y0: Math.min(...removed.flatMap((s) => [s.ay, s.by])),
+      x1: Math.max(...removed.flatMap((s) => [s.ax, s.bx])),
+      y1: Math.max(...removed.flatMap((s) => [s.ay, s.by])),
+    });
     return pieces;
   }
 
-  private clearScraps(owner: number, liveEnd: number, pieces: BrokenPiece[]): void {
-    for (const run of this.runs(owner)) {
+  private clearScraps(owner: number, ends: ReadonlySet<number>): WallSegment[] {
+    const scraps = this.runs(owner).filter((run) => {
+      const start = run[0]!.s0;
       const end = run[run.length - 1]!.s1;
-      if (end - run[0]!.s0 >= SIM.break.minScrap || end === liveEnd) continue;
-      for (const s of run) {
-        s.alive = false;
-        pieces.push({ x: (s.ax + s.bx) / 2, y: (s.ay + s.by) / 2, owner });
-      }
-    }
+      return end - start < SIM.break.minScrap && (ends.has(start) || ends.has(end));
+    });
+    for (const s of scraps.flat()) s.alive = false;
+    return scraps.flat();
   }
 
   /** One rider's living wall as unbroken stretches, oldest first. */

@@ -132,7 +132,9 @@ describe('pinch', () => {
     run(round, 0.1);
     expect(ofType(run(round, 0.1, [press({ pinch: true })]), 'pinchStart')).toHaveLength(1);
     run(round, 1);
-    expect(ofType(run(round, 0.1, [press({ pinch: true })]), 'pinchStart')).toHaveLength(0);
+    const early = run(round, 0.1, [press({ pinch: true })]);
+    expect(ofType(early, 'pinchStart')).toHaveLength(0);
+    expect(ofType(early, 'pinchRefused')).toHaveLength(1);
   });
 
   it('ignores a button that was already down when the round began', () => {
@@ -210,6 +212,28 @@ describe('Break', () => {
     round.riders[0]!.charge = 1;
     expect(ofType(round.step([press({ brk: true })]), 'breakRefused')[0]?.reason).toBe('noWall');
     expect(round.riders[0]!.charge).toBe(1);
+  });
+
+  it('always gets you through what it fires at, or refuses', () => {
+    let fired = 0;
+    for (const degrees of [15, 20, 30, 45, 60, 90])
+      for (let ahead = 30; ahead <= 260; ahead += 10) {
+        const round = new Round(field, 2);
+        const a = (degrees * Math.PI) / 180;
+        run(round, 0.1);
+        const x = round.riders[0]!.x + SIM.rider.length + ahead;
+        const [dx, dy] = [Math.cos(a) * 700, Math.sin(a) * 700];
+        addWall(round, 1, x - dx, 1000 - dy, x + dx, 1000 + dy);
+        round.riders[0]!.charge = 1;
+        const first = round.step([press({ brk: true })]);
+        if (ofType(first, 'break').length === 0) continue;
+        fired++;
+        const crashes = ofType([...first, ...run(round, 2.5)], 'crash');
+        // At a shallow angle a wall this close is already touching the side of the cycle.
+        if (first.some((e) => e.type === 'crash')) continue;
+        expect(crashes, `${degrees} degrees, ${ahead} ahead`).toEqual([]);
+      }
+    expect(fired).toBeGreaterThan(40);
   });
 
   it('clears away tiny scraps', () => {

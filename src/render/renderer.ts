@@ -1,7 +1,7 @@
 import { SIM } from '../sim/config';
 import { wrapAngle } from '../sim/geometry';
 import type { Match } from '../sim/match';
-import type { Round } from '../sim/round';
+import type { Rider, Round } from '../sim/round';
 import type { GameEvent } from '../sim/types';
 import { drawCycle } from './cycle';
 import { paintFloor } from './floor';
@@ -59,18 +59,24 @@ export class MatchRenderer {
     ctx.clip('evenodd');
     this.walls.drawGlow(ctx);
     ctx.restore();
-    this.walls.drawWalls(ctx);
+    // Shards and arrows lie under the walls: nothing may hide a wall.
     this.shards.draw(ctx, dt);
-    for (const r of round.riders) {
-      if (!r.alive) continue;
-      const x = r.prevX + (r.x - r.prevX) * blend;
-      const y = r.prevY + (r.y - r.prevY) * blend;
-      const heading = r.prevHeading + wrapAngle(r.heading - r.prevHeading) * blend;
-      const { colour } = PLAYERS[r.id]!;
-      if (r.charge === 1) this.drawReady(x, y, heading, colour);
-      drawCycle(ctx, x, y, heading, colour);
-    }
+    const riders = round.riders.filter((r) => r.alive).map((r) => this.place(r, blend));
+    for (const r of riders) if (r.ready) this.drawReady(r.x, r.y, r.heading, r.colour);
+    this.walls.drawWalls(ctx);
+    for (const r of riders) drawCycle(ctx, r.x, r.y, r.heading, r.colour);
     drawHud(ctx, match, this.humans);
+  }
+
+  /** Where a rider is between the last two steps. */
+  private place(r: Rider, blend: number) {
+    return {
+      x: r.prevX + (r.x - r.prevX) * blend,
+      y: r.prevY + (r.y - r.prevY) * blend,
+      heading: r.prevHeading + wrapAngle(r.heading - r.prevHeading) * blend,
+      colour: PLAYERS[r.id]!.colour,
+      ready: r.charge === 1,
+    };
   }
 
   /** Two small arrows ahead of a cycle whose Break is ready, so its rider need not look away. */

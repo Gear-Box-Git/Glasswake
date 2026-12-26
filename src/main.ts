@@ -33,7 +33,7 @@ function frame(now: number): void {
   stage.fit();
   screen.frame(dt);
   app.sound.update(screen.liveMatch ?? null, dt);
-  stayAwake.update(Boolean(screen.liveMatch));
+  stayAwake.update(!!screen.liveMatch && screen.liveMatch.phase !== 'matchOver');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

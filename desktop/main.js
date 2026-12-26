@@ -25,6 +25,7 @@ function rememberFullScreen(fullScreen) {
 function lockDown() {
   // Otherwise Chromium downloads dictionaries, whatever a window's own setting says.
   session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
   // The game needs only its own files, so anything else is refused.
   session.defaultSession.webRequest.onBeforeRequest(({ url }, done) => {
     done({ cancel: !/^(file|data|blob|devtools):/.test(url) });

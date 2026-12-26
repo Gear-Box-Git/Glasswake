@@ -23,6 +23,8 @@ export default {
     ],
     artifactName: `Glasswake-${version}-windows.\${ext}`,
   },
+  // A folder for each start. Otherwise a second double-click deletes files the first is using.
+  portable: { unpackDirName: true },
   // Not released. It lets the packaged game be tried on a Linux machine.
   linux: { target: 'dir', category: 'Game' },
 };

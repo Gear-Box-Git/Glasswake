@@ -120,6 +120,8 @@ await first.press('Enter', 'Enter', 13);
 await sleep(4000);
 const after = await first.shot('2-after-enter');
 check(before !== after, 'answers the Enter key');
+await sleep(500);
+check(after !== (await first.shot('3-riding')), 'the match is moving');
 check((await first.run(COLOURS_DRAWN)) > 20, 'still draws after that');
 check(
   await first.run('navigator.wakeLock.request("screen").then((l) => l.release()).then(() => true)'),
@@ -128,7 +130,7 @@ check(
 await first.press('F11', 'F11', 122);
 await sleep(2000);
 check(await first.run(FILLS_SCREEN), 'F11 fills the screen');
-await first.shot('3-full-screen');
+await first.shot('4-full-screen');
 await first.run('localStorage.setItem("smoke-test", "kept")');
 await first.close();
 

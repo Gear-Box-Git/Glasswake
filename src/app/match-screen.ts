@@ -36,6 +36,8 @@ export class MatchScreen implements Screen {
   private waiting = false;
   /** Players whose gamepad stays lost, because someone chose to ride on without it. */
   private readonly excused = new Set<PadPlayer>();
+  /** Gamepads handed to waiting players since the last frame. */
+  private given: Pad[] = [];
   /** Seconds until riding on, once every lost gamepad is back. */
   private rejoin = 0;
 
@@ -72,8 +74,9 @@ export class MatchScreen implements Screen {
 
   action(action: MenuAction, pad?: Pad): void {
     const { app, match } = this;
+    this.watchPads();
     // The press that hands a player their gamepad back means only that.
-    if (pad && this.watchPads().includes(pad)) return;
+    if (pad && this.given.includes(pad)) return;
     if (match.phase === 'matchOver') {
       if (action === 'accept') app.go(new MatchScreen(app, this.setup));
       if (action === 'back') app.go(new TitleScreen(app));
@@ -85,17 +88,16 @@ export class MatchScreen implements Screen {
     this.setPaused(!(this.paused || this.waiting));
   }
 
-  /** Stop for a lost gamepad and carry on when it is back. Returns the gamepads just handed out. */
-  private watchPads(): Pad[] {
+  /** Stop for a lost gamepad and carry on when it is back. */
+  private watchPads(): void {
     const players = this.padPlayers.filter((p) => p !== undefined);
-    const given = returnPads(players, this.app.gamepads.pads);
+    this.given.push(...returnPads(players, this.app.gamepads.pads));
     for (const p of players) if (!p.lost) this.excused.delete(p);
-    if (this.match.phase === 'matchOver') return given;
+    if (this.match.phase === 'matchOver') return;
     const waiting = this.lostPlayer !== undefined;
     if (this.waiting && !waiting && !this.paused) this.rejoin = SIM.match.rejoin;
     if (waiting) this.rejoin = 0;
     this.waiting = waiting;
-    return given;
   }
 
   /** The first rider whose lost gamepad the match is waiting for. */
@@ -127,6 +129,7 @@ export class MatchScreen implements Screen {
   frame(dt: number): void {
     const { match } = this;
     this.watchPads();
+    this.given = [];
     if (this.rejoin > 0) {
       this.rejoin = Math.max(0, this.rejoin - dt);
       if (this.rejoin === 0) this.dropPresses();

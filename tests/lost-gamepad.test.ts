@@ -60,7 +60,7 @@ it('stops the match, names the rider, and carries on after a count', () => {
   const { slots, screen, frames, time, said, plug } = ride();
   expect(time()).toBeGreaterThan(0);
   slots[0] = null;
-  expect(said()).toContain('YELLOW: CONTROLLER LOST');
+  expect(said()).toContain('Yellow: CONTROLLER LOST');
   const stopped = time();
   frames(200);
   expect(time()).toBe(stopped);

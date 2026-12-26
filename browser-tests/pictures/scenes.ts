@@ -1,5 +1,5 @@
 import { BasicBot } from '../../src/ai/basic-bot';
-import { PLAYERS } from '../../src/render/palette';
+import { COLOURS, PLAYERS } from '../../src/render/palette';
 import { MatchRenderer } from '../../src/render/renderer';
 import { Stage } from '../../src/render/view';
 import { ARENAS } from '../../src/sim/arenas';
@@ -10,7 +10,9 @@ import type { WallSegment } from '../../src/sim/walls';
 
 const canvas = document.querySelector('canvas')!;
 const stage = new Stage(canvas);
-const colours = PLAYERS.map((p) => p.glass.map((g) => Number.parseInt(g.slice(1), 16)));
+const code = (hex: string) => Number.parseInt(hex.slice(1), 16);
+const colours = PLAYERS.map((p) => p.glass.map(code));
+const OUTLINE = code(COLOURS.outline);
 
 let match: Match;
 let renderer: MatchRenderer;
@@ -19,15 +21,15 @@ let renderer: MatchRenderer;
 const nearRider = (x: number, y: number) =>
   match.round.riders.some((r) => r.alive && Math.hypot(r.x - x, r.y - y) < SIM.rider.length + 60);
 
-/** Whether the pixels around a point show this rider's glass. */
-function glassAt(image: ImageData, owner: number, x: number, y: number): boolean {
+/** Whether any pixel around a point is exactly one of these colours. */
+function shows(image: ImageData, wanted: readonly number[], x: number, y: number): boolean {
   const px = Math.round(x * stage.scale);
   const py = Math.round(y * stage.scale);
   for (let dy = -2; dy <= 2; dy++)
     for (let dx = -2; dx <= 2; dx++) {
       const i = ((py + dy) * image.width + px + dx) * 4;
       const [r, g, b] = [image.data[i]!, image.data[i + 1]!, image.data[i + 2]!];
-      if (colours[owner]!.includes((r << 16) | (g << 8) | b)) return true;
+      if (wanted.includes((r << 16) | (g << 8) | b)) return true;
     }
   return false;
 }
@@ -142,7 +144,7 @@ const scenes = {
     for (const s of segments) {
       const [x, y] = middle(s);
       if (nearRider(x, y)) continue;
-      const shown = glassAt(image, s.owner, x, y);
+      const shown = shows(image, colours[s.owner]!, x, y);
       if (s.alive && !shown) hidden.push(`${s.owner} at ${x.toFixed()}, ${y.toFixed()}`);
       // Wall next to a shattered piece can still show there, so ask only about clear floor.
       const close = match.round.walls.distance(x, y, SIM.wall.halfWidth * 2 + 4) < Infinity;
@@ -150,6 +152,24 @@ const scenes = {
     }
     if (!segments.some((s) => s.alive)) hidden.push('no walls at all');
     return { hidden, ghosts };
+  },
+
+  /** Whether any wall shows between one rider's first two stretches. The gap must be straight. */
+  gapFilled(rider: number): boolean {
+    const [first, second] = match.round.walls.runs(rider);
+    if (!first || !second) throw new Error('No gap to look at');
+    const from = first.at(-1)!;
+    const to = second[0]!;
+    const length = Math.hypot(to.ax - from.bx, to.ay - from.by);
+    const image = stage.ctx.getImageData(0, 0, canvas.width, canvas.height);
+    // The rounded tips reach a little way into the gap.
+    const tip = SIM.wall.halfWidth + 5;
+    for (let along = tip; along <= length - tip; along += 1) {
+      const x = from.bx + ((to.ax - from.bx) * along) / length;
+      const y = from.by + ((to.ay - from.by) * along) / length;
+      if (shows(image, [...colours[rider]!, OUTLINE], x, y)) return true;
+    }
+    return false;
   },
 
   /** How far the picture built up frame by frame differs from one painted afresh, 0 to 255. */

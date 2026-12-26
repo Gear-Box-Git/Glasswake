@@ -23,7 +23,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 ## Walls
 
-`WallField.segments` only grows. `cuts` gains an area whenever wall is shattered. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints only the area of each new cut.
+`WallField.segments` only grows. `cuts` gains an area whenever wall is shattered or a scrap is cleared. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints only the area of each new cut.
 
 ## Where each part plugs in
 

@@ -32,6 +32,7 @@ test('a pinch leaves clear floor between two stretches of wall', async ({ page }
     return [...s.straight(0, 1), ...s.straight(0, 1.4, 'pinch')];
   });
   expect(seen).toEqual(expect.arrayContaining(['pinchStart', 'pinchEnd']));
+  expect(await scene(page, (s) => s.gapFilled(0))).toBe(false);
   expect(await scene(page, (s) => s.audit())).toEqual(clean);
   expect((await scene(page, (s) => s.drift())).changed).toBeLessThan(0.0005);
 });

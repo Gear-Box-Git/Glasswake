@@ -4,6 +4,7 @@ import { ARENAS } from '../src/sim/arenas';
 import { SIM } from '../src/sim/config';
 import { segmentDistance } from '../src/sim/geometry';
 import { Match } from '../src/sim/match';
+import { Rng } from '../src/sim/rng';
 import type { Rider, Round } from '../src/sim/round';
 
 /** Matches for each arena and number of riders. CI's soak job asks for many more. */
@@ -18,12 +19,13 @@ function wentThroughWall(round: Round, r: Rider): boolean {
     r.prevY + Math.sin(r.prevHeading) * length,
   ];
   const [bx, by] = [r.x + Math.cos(r.heading) * length, r.y + Math.sin(r.heading) * length];
-  let through = false;
-  round.walls.near(ax, ay, bx, by, 0, (s) => {
+  // Looks through every wall, since the grid that crashes rely on is part of what is being checked.
+  for (const s of round.walls.segments) {
+    if (!s.alive || Math.abs(s.ax - bx) > 30 || Math.abs(s.ay - by) > 30) continue;
     if (round.canHit(r, s) && segmentDistance(ax, ay, bx, by, s.ax, s.ay, s.bx, s.by) === 0)
-      through = true;
-  });
-  return through;
+      return true;
+  }
+  return false;
 }
 
 describe.each(ARENAS)('many seeded matches on $name', (arena) => {
@@ -32,10 +34,16 @@ describe.each(ARENAS)('many seeded matches on $name', (arena) => {
     (riders) => {
       for (let seed = 1; seed <= MATCHES; seed++) {
         const match = new Match({ arena, riders, seed });
+        const rng = new Rng(seed);
         const bots = Array.from({ length: riders }, (_, i) => new BasicBot(seed * 10 + i));
         while (match.phase !== 'matchOver') {
           const { round } = match;
-          match.step(match.phase === 'riding' ? bots.map((b, i) => b.think(round, i)) : []);
+          // Pinch at random too, so gaps and scraps turn up often.
+          const ride = (b: BasicBot, i: number) => ({
+            ...b.think(round, i),
+            pinch: rng.next() < 0.02,
+          });
+          match.step(match.phase === 'riding' ? bots.map(ride) : []);
           const where = `seed ${seed}, round ${match.roundNumber}, ${round.time.toFixed(2)} s`;
           if (round.time > LONGEST_ROUND) throw new Error(`Round never ended: ${where}`);
           for (const r of round.riders) {

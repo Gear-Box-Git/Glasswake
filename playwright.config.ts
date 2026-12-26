@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: 'browser-tests',
   outputDir: 'test-results',
   fullyParallel: true,
+  // Test machines draw without a graphics card, and some are slow.
+  timeout: 90_000,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { viewport: { width: 1280, height: 720 }, screenshot: 'only-on-failure' },

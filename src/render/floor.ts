@@ -13,7 +13,7 @@ function trace(ctx: CanvasRenderingContext2D, poly: readonly Vec[]): void {
 }
 
 /** Faint hexagonal plates and vents, as on the workshop roof in the concept art. */
-function plates(ctx: CanvasRenderingContext2D): void {
+export function plates(ctx: CanvasRenderingContext2D): void {
   const r = 90;
   const h = (r * Math.sqrt(3)) / 2;
   ctx.strokeStyle = COLOURS.floorLine;

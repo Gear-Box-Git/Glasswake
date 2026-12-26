@@ -8,14 +8,14 @@ input / ai  -- RiderInput -->  sim  -- state, GameEvent -->  render, audio
 
 The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` per rider and returns the `GameEvent`s that happened. Drawing and sound read the state and listen to the events. They never change it.
 
-| Folder       | Does                                   | Start at                            |
-| ------------ | -------------------------------------- | ----------------------------------- |
-| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts` |
-| `src/ai`     | Computer rivals                        | `controller.ts`                     |
-| `src/input`  | Human players                          | `keyboard.ts`                       |
-| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`         |
-| `src/audio`  | Sound and music                        | `sound.ts`                          |
-| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`      |
+| Folder       | Does                                   | Start at                                  |
+| ------------ | -------------------------------------- | ----------------------------------------- |
+| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts`       |
+| `src/ai`     | Computer rivals                        | `controller.ts`                           |
+| `src/input`  | Human players and menu presses         | `keyboard.ts`, `menu-action.ts`           |
+| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`               |
+| `src/audio`  | Sound and music                        | `sound.ts`                                |
+| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`, `menu.ts` |
 
 ## Coordinates
 
@@ -27,9 +27,9 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 ## Where each part plugs in
 
-**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Riders are listed as `Seat`s (`src/app/seats.ts`); a seat makes its own controller. `round.canHit` says whether a wall can crash a rider.
+**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Each level is a `Choice` in `src/app/seats.ts`, whose `Seat` makes its own controller. `round.canHit` says whether a wall can crash a rider.
 
-**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Give it a `Seat`. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
+**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. List it in `allChoices` (`src/app/seats.ts`) with a `Seat`. Buttons are held states; the simulation acts on the press. For menus, call `screen.action` with a `MenuAction`.
 
 **Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
 
@@ -37,6 +37,6 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Sound.** Implement `Sound` and pass it in `main.ts` in place of `silence`. Browsers and Electron allow audio only after a key or button press.
 
-**Menus and settings.** Each menu is a `Screen`. `MatchSetup` is what a menu hands to a match. `TitleScreen` is a stand-in to be replaced.
+**Menus and settings.** Each menu is a `MenuScreen`: a title and a list of `MenuItem`s. `MatchSetup` is what the setup screen hands to a match. Choices live in `app.settings`, which saves every change. A new setting is a field in `src/app/settings.ts` and a row in `settings-screen.ts`. The match screen draws its own pause and result menus.
 
 **Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell loads that.

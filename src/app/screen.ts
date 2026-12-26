@@ -1,23 +1,35 @@
 import type { Sound } from '../audio/sound';
 import type { Keyboard } from '../input/keyboard';
+import type { MenuAction } from '../input/menu-action';
 import type { Stage } from '../render/view';
 import type { Match } from '../sim/match';
+import type { SettingsStore } from './settings';
 
 /** What every screen can use. */
 export interface AppContext {
   stage: Stage;
   keyboard: Keyboard;
   sound: Sound;
+  settings: SettingsStore;
   /** Switch screens. The new one takes over on the next frame. */
   go(screen: Screen): void;
 }
 
-/** One screen at a time is showing: the title, a match, and later menus and settings. */
+/** One screen at a time is showing: a menu or a match. */
 export interface Screen {
   /** A match for sound to follow. Leave it out, or null, when nothing is being ridden. */
   readonly liveMatch?: Match | null;
-  /** A key was pressed. Held keys do not repeat. */
-  key?(code: string): void;
+  /** True while the mouse has nothing to do, so its pointer cannot hide a wall. */
+  readonly hidePointer?: boolean;
+  /**
+   * A key was pressed. Held keys do not repeat. Return true to keep the key, so that it does not
+   * also count as a menu action.
+   */
+  key?(code: string): boolean;
+  /** A menu press from any device. Screens ignore the ones they have no use for. */
+  action?(action: MenuAction): void;
+  /** The mouse moved, or was pressed, at a place in menu units (see `Stage.beginMenu`). */
+  pointer?(x: number, y: number, press: boolean): void;
   /** The window lost focus. */
   blur?(): void;
   /** Advance and draw one frame. `dt` is seconds since the last. */

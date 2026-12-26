@@ -13,16 +13,16 @@ npm ci
 npm run dev
 ```
 
-Open the address it prints, then press 1 to 4 for the number of people playing. Computer rivals ride the other cycles.
+Open the address it prints and choose Play. Pick 2 to 4 riders, and for each one a set of keys or a computer rival.
 
-|        | Left       | Right       | Pinch    | Break      |
-| ------ | ---------- | ----------- | -------- | ---------- |
-| Pink   | A          | D           | W        | S          |
-| Yellow | Left arrow | Right arrow | Up arrow | Down arrow |
-| Mint   | J          | L           | I        | K          |
-| Lilac  | Keypad 4   | Keypad 6    | Keypad 8 | Keypad 5   |
+|       | Left       | Right       | Pinch    | Break      |
+| ----- | ---------- | ----------- | -------- | ---------- |
+| Set 1 | A          | D           | W        | S          |
+| Set 2 | Left arrow | Right arrow | Up arrow | Down arrow |
+| Set 3 | J          | L           | I        | K          |
+| Set 4 | Keypad 4   | Keypad 6    | Keypad 8 | Keypad 5   |
 
-Playing alone, you can use either of the first two sets. Press P to pause.
+If only one person uses the first two sets, they can use both. Keys can be changed in the settings. Press P or Escape to pause.
 
 - **Pinch** briefly stops your wall, leaving a gap to ride through.
 - **Glow** beside your own wall makes you faster. A rival's glow slows you down.

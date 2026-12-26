@@ -48,6 +48,16 @@ const GLYPHS: Record<string, string> = {
   '+': '2,12 14,12|8,6 8,18',
   '/': '14,0 2,24',
   "'": '8,0 8,5',
+  ';': '8,7 8,8|9,16 7,21',
+  '`': '6,0 10,5',
+  '=': '3,8 13,8|3,16 13,16',
+  '\\': '2,0 14,24',
+  '[': '12,0 5,0 5,24 12,24',
+  ']': '4,0 11,0 11,24 4,24',
+  '←': '16,12 0,12|7,5 0,12 7,19',
+  '→': '0,12 16,12|9,5 16,12 9,19',
+  '↑': '8,3 8,21|1,10 8,3 15,10',
+  '↓': '8,3 8,21|1,14 8,21 15,14',
 };
 
 const lines = new Map(
@@ -59,9 +69,28 @@ const lines = new Map(
 
 const ADVANCE = 23;
 
+/** Whether every character has a drawing. */
+export const canDraw = (text: string): boolean =>
+  [...text.toUpperCase()].every((ch) => ch === ' ' || lines.has(ch));
+
 /** Width of a line of text whose capitals are `size` units tall. */
 export const textWidth = (text: string, size: number): number =>
   ((text.length * ADVANCE - (ADVANCE - 16)) * size) / 24;
+
+/** The largest size, up to `size`, at which a line fits in `width`. */
+export const fitText = (text: string, size: number, width: number): number =>
+  Math.min(size, (size * width) / Math.max(1, textWidth(text, size)));
+
+/** Break text into lines no wider than `width`. */
+export function wrapText(text: string, size: number, width: number): string[] {
+  const out: string[] = [];
+  for (const word of text.split(' ')) {
+    const longer = out.length ? `${out.at(-1)} ${word}` : word;
+    if (out.length && textWidth(longer, size) <= width) out[out.length - 1] = longer;
+    else out.push(word);
+  }
+  return out;
+}
 
 export interface TextStyle {
   size: number;

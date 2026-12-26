@@ -6,10 +6,18 @@ import { RIVALS, SIM } from '../src/sim/config';
 import { Round } from '../src/sim/round';
 import { type GameEvent, NO_INPUT } from '../src/sim/types';
 
+const places = [
+  { x: 130, y: 200, heading: 0 },
+  { x: 1440, y: 700, heading: Math.PI },
+  { x: 1440, y: 360, heading: Math.PI },
+  { x: 130, y: 680, heading: 0 },
+];
+
 /** Lopsided, with a bay and two blocks, so nothing about the real arenas can be taken for granted. */
 export const awkward: ArenaDef = {
   id: 'awkward',
   name: 'Awkward',
+  blurb: 'Only for tests',
   edge: [
     { x: 60, y: 90 },
     { x: 900, y: 90 },
@@ -31,12 +39,7 @@ export const awkward: ArenaDef = {
       { x: 1000, y: 560 },
     ],
   ],
-  spawns: [
-    { x: 130, y: 200, heading: 0 },
-    { x: 1440, y: 700, heading: Math.PI },
-    { x: 1440, y: 360, heading: Math.PI },
-    { x: 130, y: 680, heading: 0 },
-  ],
+  spawns: { 2: places.slice(0, 2), 3: places.slice(0, 3), 4: places },
 };
 
 export const EVERY_ARENA = [...ARENAS, awkward];

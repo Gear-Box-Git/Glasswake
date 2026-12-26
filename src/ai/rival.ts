@@ -195,7 +195,7 @@ export class Rival implements Controller {
       const score =
         space +
         this.comfort(me, ride) -
-        this.crowding(round.time, others, ride) -
+        this.crowding(round.time, me, others, ride) -
         (skill.foresight - ride.clear) * RIVAL.danger -
         (hopeless ? RIVAL.danger : 0) -
         Math.abs(ride.steer - this.input.steer) * RIVAL.steady +
@@ -330,7 +330,7 @@ export class Rival implements Controller {
       const room = CRASH + extra;
       const edgeRoom = SIM.rider.radius + SIM.edgeHalfWidth + 1 + extra;
       if (
-        (this.map.edgeAtLeast(fx, fy) < edgeRoom + SIM.rider.length &&
+        (this.nearEdge(x, y, fx, fy, edgeRoom) &&
           round.arena.distanceToSegment(x, y, fx, fy) < edgeRoom) ||
         round.walls.touching(x, y, fx, fy, room, canHit) ||
         ghosts.some((g) => segmentDistance(x, y, fx, fy, g.ax, g.ay, g.bx, g.by) < room) ||
@@ -341,6 +341,18 @@ export class Rival implements Controller {
       path.push({ x, y, heading, steer: bars, wanted: steer, lost: along === null });
     }
     return until;
+  }
+
+  /** Whether the edge or a block may be this close to the cycle. A quick look, before measuring. */
+  private nearEdge(x: number, y: number, fx: number, fy: number, room: number): boolean {
+    const { map } = this;
+    // No part of the cycle is further than a quarter of its length from one of these.
+    const wide = room + SIM.rider.length / 4;
+    return (
+      map.edgeAtLeast(x, y) < wide ||
+      map.edgeAtLeast((x + fx) / 2, (y + fy) / 2) < wide ||
+      map.edgeAtLeast(fx, fy) < wide
+    );
   }
 
   /** How to steer to settle beside the nearest wall of a kind, or null if none is near. */
@@ -412,21 +424,29 @@ export class Rival implements Controller {
   }
 
   /** How uncomfortably close a ride would come to other riders, half way and at its end. */
-  private crowding(time: number, others: readonly Seen[], { path }: Ride): number {
-    const { opening, elbowRoom, huntedRoom, crowding } = RIVAL;
+  private crowding(time: number, me: Rider, others: readonly Seen[], { path }: Ride): number {
+    const { opening, elbowRoom, huntedRoom, crowding, giveWay } = RIVAL;
+    const early = time < opening;
+    const fan = early ? RIVAL.fan : 0;
     let worst = 0;
     for (const { id, now, speed } of others) {
       const room = id === this.target ? elbowRoom * huntedRoom : elbowRoom;
       const by = front(now);
+      // Give way to the right. Otherwise two riders heading for one gap both take it, or both turn.
+      const right = (now.y - me.y) * Math.cos(me.heading) > (now.x - me.x) * Math.sin(me.heading);
+      const weight = right ? giveWay : 1;
       for (const i of [path.length >> 1, path.length - 1]) {
         const { x, y } = front(path[i]!);
         const far = speed * i * TICK;
-        const toX = by.x + Math.cos(now.heading) * far;
-        const toY = by.y + Math.sin(now.heading) * far;
-        worst = Math.max(worst, 1 - Math.hypot(x - toX, y - toY) / room);
+        // Early on they may turn either way, so keep clear of where that would take them too.
+        for (const turn of [-fan, 0, fan]) {
+          const toX = by.x + Math.cos(now.heading + turn) * far;
+          const toY = by.y + Math.sin(now.heading + turn) * far;
+          worst = Math.max(worst, weight * (1 - Math.hypot(x - toX, y - toY) / room));
+        }
       }
     }
-    return worst * this.skill.spaceLove * (time < opening ? crowding.opening : crowding.later);
+    return worst * this.skill.spaceLove * (early ? crowding.opening : crowding.later);
   }
 
   /** What the floor is worth at the end of a ride that leaves its first `gap` units without wall. */
@@ -478,7 +498,7 @@ export class Rival implements Controller {
     const ride: Ride = { steer: 0, clear, path, own: 0, rival: 0 };
     return (
       this.spaceAfter(me, others, ride, me.pinchLeft, true) -
-      this.crowding(round.time, others, ride) -
+      this.crowding(round.time, me, others, ride) -
       (foresight - clear) * RIVAL.danger
     );
   }

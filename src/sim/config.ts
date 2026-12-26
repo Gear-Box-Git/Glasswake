@@ -85,10 +85,14 @@ export const RIVAL = {
   /** Riders leave each other this much space, and most of all in the opening. */
   elbowRoom: 260,
   crowding: { opening: 2, later: 0.5 },
+  /** How much more it minds someone on its right, whom it gives way to. */
+  giveWay: 1.8,
+  /** How far to each side it expects others might turn during the opening. */
+  fan: 0.6,
   /** The one being hunted still gets this share of it, or hunts would end in head-on crashes. */
   huntedRoom: 0.45,
   /** Floor this close to a wall is not counted as space: there is no room to turn. */
-  tight: 42,
+  tight: 34,
   /** Space is felt in multiples of this: a few seconds' worth of riding. */
   room: 30000,
   /** What one second less to live is worth, against everything else. */
@@ -156,14 +160,14 @@ export const RIVALS = {
   glazier: {
     reaction: 0.25,
     thinkEvery: 0.13,
-    foresight: 2.4,
-    sight: 600,
+    foresight: 2.8,
+    sight: 1000,
     wobble: 0.14,
     misjudge: 0.12,
     margin: 7,
-    spaceLove: 1.7,
-    glowLove: 0.8,
-    chargeLove: 0.5,
+    spaceLove: 2.1,
+    glowLove: 1.6,
+    chargeLove: 1,
     aggression: 0.35,
     huntFor: 4,
     huntRest: 6,
@@ -173,13 +177,13 @@ export const RIVALS = {
   /** Weighs up the whole floor, boxes riders in, and leaves itself ways out. */
   master: {
     reaction: 0.2,
-    thinkEvery: 0.07,
+    thinkEvery: 0.05,
     foresight: 3.4,
     sight: 2000,
     wobble: 0.06,
     misjudge: 0.04,
     margin: 6,
-    spaceLove: 2.5,
+    spaceLove: 4,
     glowLove: 0.6,
     chargeLove: 0.15,
     aggression: 0.8,

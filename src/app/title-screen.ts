@@ -1,6 +1,7 @@
 import { KEY_LAYOUTS } from '../input/keyboard';
 import { drawCycle } from '../render/cycle';
 import { drawText } from '../render/lettering';
+import { Logo } from '../render/logo';
 import { COLOURS, PLAYERS } from '../render/palette';
 import { STAGE } from '../render/view';
 import { ARENAS } from '../sim/arenas';
@@ -10,6 +11,8 @@ import { keyboardSeats } from './seats';
 
 /** A plain way in, until the real menus exist. */
 export class TitleScreen implements Screen {
+  private readonly logo = new Logo();
+
   constructor(private readonly app: AppContext) {}
 
   key(code: string): void {
@@ -25,17 +28,12 @@ export class TitleScreen implements Screen {
     const { ctx } = stage;
     const middle = STAGE.width / 2;
     stage.begin(COLOURS.floor);
-    drawText(ctx, 'GLASSWAKE', middle, 130, {
-      size: 120,
-      colour: COLOURS.text,
-      align: 'centre',
-      weight: 1 / 8,
-    });
+    this.logo.draw(ctx, middle, 95, stage.scale);
     PLAYERS.forEach((p, i) => {
       const x = 260 + i * 300;
-      drawCycle(ctx, x, 350, 0, p.colour, 2.6);
+      drawCycle(ctx, x, 362, 0, i, { size: 2.6 });
       const { label } = KEY_LAYOUTS[i]!;
-      drawText(ctx, label, x + 83, 420, { size: 20, colour: p.colour, align: 'centre' });
+      drawText(ctx, label, x + 83, 432, { size: 20, colour: p.colour, align: 'centre' });
     });
     const line = (text: string, y: number, size = 24) =>
       drawText(ctx, text, middle, y, { size, colour: COLOURS.text, align: 'centre' });

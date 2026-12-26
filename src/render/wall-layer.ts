@@ -1,5 +1,6 @@
 import { SIM } from '../sim/config';
 import type { Box, WallField, WallSegment } from '../sim/walls';
+import { markPath } from './marks';
 import { COLOURS, PLAYERS } from './palette';
 import { createLayer, STAGE } from './view';
 
@@ -8,7 +9,7 @@ const GLASS_WIDTH = OUTLINE_WIDTH - 5;
 const LEAD_WIDTH = 1.7;
 const OVERLAP = 1;
 const GLOW_SCALE = 0.5;
-const GLOW_STRENGTH = 0.3;
+const GLOW_STRENGTH = 0.2;
 const GLOW_BANDS = 10;
 
 /** A number from 0 to 1 that is always the same for the same pane. */
@@ -19,15 +20,11 @@ const paneNoise = (owner: number, pane: number, salt: number) => {
 
 /** Panes are 26 units on average. Each boundary is nudged so they look hand cut. */
 const PANE = 26;
-const paneStart = (owner: number, pane: number) => (pane + paneNoise(owner, pane, 1) * 0.7) * PANE;
-
-function paneAt(owner: number, s: number): number {
-  const guess = Math.floor(s / PANE);
-  return s >= paneStart(owner, guess) ? guess : guess - 1;
-}
-
-const shade = (owner: number, pane: number) =>
-  PLAYERS[owner]!.glass[Math.floor(paneNoise(owner, pane, 2) * 3)]!;
+const NUDGE = 0.7;
+/** With marks on, panes are more even, so that every one has room for its mark. */
+const MARKED_NUDGE = 0.25;
+/** Half the length of the longest mark. */
+const MARK_REACH = 8;
 
 const dim = (hex: string, k: number) => {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -51,9 +48,12 @@ export class WallLayer {
   constructor(
     private readonly walls: WallField,
     scale: number,
+    private readonly marks = false,
+    /** The area to cover, in stage units. Only menu art uses less than the whole stage. */
+    private readonly size: { width: number; height: number } = STAGE,
   ) {
     const layer = (k: number) => {
-      const ctx = createLayer(STAGE.width * k, STAGE.height * k);
+      const ctx = createLayer(size.width * k, size.height * k);
       ctx.scale(k, k);
       return ctx;
     };
@@ -61,7 +61,7 @@ export class WallLayer {
     this.glass = layer(scale);
     this.glow = layer(GLOW_SCALE);
     this.glow.fillStyle = '#000';
-    this.glow.fillRect(0, 0, STAGE.width, STAGE.height);
+    this.glow.fillRect(0, 0, size.width, size.height);
     // Keeping the brighter of old and new lets glow grow bit by bit without seams or build-up.
     this.glow.globalCompositeOperation = 'lighten';
     // Start with whatever already stands. That happens when the window changes size mid-round.
@@ -92,6 +92,23 @@ export class WallLayer {
     // A wall that lost its newest end starts again with a rounded tip.
     this.lastEnd = [];
     for (const run of runs) this.lastEnd[run[0]!.owner] = run.at(-1)!.s1;
+  }
+
+  /** How far along its wall a pane begins. */
+  private paneStart(owner: number, pane: number): number {
+    return (pane + paneNoise(owner, pane, 1) * (this.marks ? MARKED_NUDGE : NUDGE)) * PANE;
+  }
+
+  /** With marks on, the darkest glass is left out, so that the dark marks stand clear of it. */
+  private shade(owner: number, pane: number): string {
+    const [plain, dark, light] = PLAYERS[owner]!.glass;
+    const shades = this.marks ? [plain, light] : [plain, dark, light];
+    return shades[Math.floor(paneNoise(owner, pane, 2) * shades.length)]!;
+  }
+
+  private paneAt(owner: number, s: number): number {
+    const guess = Math.floor(s / PANE);
+    return s >= this.paneStart(owner, guess) ? guess : guess - 1;
   }
 
   /** Clear the area around a shatter and paint what still stands there. */
@@ -155,16 +172,17 @@ export class WallLayer {
     }
     this.line(this.outline, s, COLOURS.outline, OUTLINE_WIDTH, 'round');
 
-    const pane = paneAt(s.owner, s.s0);
-    const next = paneAt(s.owner, s.s1);
+    const pane = this.paneAt(s.owner, s.s0);
+    const next = this.paneAt(s.owner, s.s1);
     // The far tip is always rounded. The next segment, if there is one, covers it.
     this.dot(s.owner, next, s.bx, s.by);
     if (!joined) this.dot(s.owner, pane, s.ax, s.ay);
     // Start a touch early, so no hairline shows on the outside of a curve.
     this.glassLine(s, pane, joined ? -OVERLAP : 0);
-    if (next !== pane) this.glassLine(s, next, paneStart(s.owner, next) - s.s0);
+    if (next !== pane) this.glassLine(s, next, this.paneStart(s.owner, next) - s.s0);
+    if (this.marks) for (let p = pane; p <= next; p++) this.mark(s, p, joined ? -OVERLAP : 0);
     // Cuts go on last. One just behind this segment was partly covered by the overlap.
-    if (joined && s.s0 - paneStart(s.owner, pane) < OVERLAP + LEAD_WIDTH) this.cut(s, pane);
+    if (joined && s.s0 - this.paneStart(s.owner, pane) < OVERLAP + LEAD_WIDTH) this.cut(s, pane);
     if (next !== pane) this.cut(s, next);
   }
 
@@ -176,12 +194,35 @@ export class WallLayer {
 
   private glassLine(s: WallSegment, pane: number, from: number): void {
     const [ax, ay] = this.point(s, from);
-    this.line(this.glass, { ...s, ax, ay }, shade(s.owner, pane), GLASS_WIDTH, 'butt');
+    this.line(this.glass, { ...s, ax, ay }, this.shade(s.owner, pane), GLASS_WIDTH, 'butt');
+  }
+
+  /**
+   * The part of a pane's mark that lies on this segment. A mark is longer than a segment, so it is
+   * built up piece by piece and follows the curve.
+   */
+  private mark(s: WallSegment, pane: number, from: number): void {
+    const middle = (this.paneStart(s.owner, pane) + this.paneStart(s.owner, pane + 1)) / 2 - s.s0;
+    const length = s.s1 - s.s0;
+    if (middle + MARK_REACH < from || middle - MARK_REACH > length) return;
+    const ctx = this.glass;
+    ctx.save();
+    ctx.translate(s.ax, s.ay);
+    ctx.rotate(Math.atan2(s.by - s.ay, s.bx - s.ax));
+    ctx.beginPath();
+    // Reach a little further back over the last piece, or a hairline shows where the two meet.
+    const start = from - (from < 0 ? OVERLAP : 0);
+    ctx.rect(start, -GLASS_WIDTH / 2, length - start, GLASS_WIDTH);
+    ctx.clip();
+    ctx.translate(middle, 0);
+    ctx.fillStyle = COLOURS.outline;
+    ctx.fill(markPath(s.owner));
+    ctx.restore();
   }
 
   /** The dark, slightly crooked line where a pane begins. */
   private cut(s: WallSegment, pane: number): void {
-    const [x, y] = this.point(s, paneStart(s.owner, pane) - s.s0);
+    const [x, y] = this.point(s, this.paneStart(s.owner, pane) - s.s0);
     const tilt = (paneNoise(s.owner, pane, 3) - 0.5) * 0.7;
     const angle = Math.atan2(s.by - s.ay, s.bx - s.ax) + Math.PI / 2 + tilt;
     const dx = Math.cos(angle) * (GLASS_WIDTH / 2 + 1);
@@ -194,18 +235,18 @@ export class WallLayer {
   private dot(owner: number, pane: number, x: number, y: number): void {
     this.glass.beginPath();
     this.glass.arc(x, y, GLASS_WIDTH / 2, 0, Math.PI * 2);
-    this.glass.fillStyle = shade(owner, pane);
+    this.glass.fillStyle = this.shade(owner, pane);
     this.glass.fill();
   }
 
   drawGlow(ctx: CanvasRenderingContext2D): void {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(this.glow.canvas, 0, 0, STAGE.width, STAGE.height);
+    ctx.drawImage(this.glow.canvas, 0, 0, this.size.width, this.size.height);
     ctx.globalCompositeOperation = 'source-over';
   }
 
   drawWalls(ctx: CanvasRenderingContext2D): void {
-    ctx.drawImage(this.outline.canvas, 0, 0, STAGE.width, STAGE.height);
-    ctx.drawImage(this.glass.canvas, 0, 0, STAGE.width, STAGE.height);
+    ctx.drawImage(this.outline.canvas, 0, 0, this.size.width, this.size.height);
+    ctx.drawImage(this.glass.canvas, 0, 0, this.size.width, this.size.height);
   }
 }

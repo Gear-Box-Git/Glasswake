@@ -14,6 +14,12 @@ import type { AppContext, Screen } from './screen';
 import type { Seat } from './seats';
 import { TitleScreen } from './title-screen';
 
+/**
+ * Pinch and Break share buttons with menus. For this many seconds after the ride stops, gamepads are
+ * ignored, so a press meant for the ride cannot quit, restart or ride on without someone.
+ */
+const SETTLE = 0.8;
+
 export interface MatchSetup {
   arena: ArenaDef;
   /** Two to four. The position in the list is the rider's id, and so its colour. */
@@ -36,6 +42,8 @@ export class MatchScreen implements Screen {
   private waiting = false;
   /** Players whose gamepad stays lost, because someone chose to ride on without it. */
   private readonly excused = new Set<PadPlayer>();
+  /** Seconds left of ignoring gamepads. */
+  private settle = 0;
   /** Gamepads handed to waiting players since the last frame. */
   private given: Pad[] = [];
   /** Seconds until riding on, once every lost gamepad is back. */
@@ -77,6 +85,7 @@ export class MatchScreen implements Screen {
     this.watchPads();
     // The press that hands a player their gamepad back means only that.
     if (pad && this.given.includes(pad)) return;
+    if (pad && (this.settle > 0 || this.rejoin > 0)) return;
     if (match.phase === 'matchOver') {
       if (action === 'accept') app.go(new MatchScreen(app, this.setup));
       if (action === 'back') app.go(new TitleScreen(app));
@@ -97,6 +106,7 @@ export class MatchScreen implements Screen {
     const waiting = this.lostPlayer !== undefined;
     if (this.waiting && !waiting && !this.paused) this.rejoin = SIM.match.rejoin;
     if (waiting) this.rejoin = 0;
+    if (waiting && !this.waiting) this.settle = SETTLE;
     this.waiting = waiting;
   }
 
@@ -109,6 +119,7 @@ export class MatchScreen implements Screen {
   private setPaused(paused: boolean): void {
     this.paused = paused;
     this.rejoin = 0;
+    this.settle = paused ? SETTLE : 0;
     if (!paused) {
       this.waiting = false;
       for (const p of this.padPlayers) if (p?.lost) this.excused.add(p);
@@ -130,6 +141,7 @@ export class MatchScreen implements Screen {
     const { match } = this;
     this.watchPads();
     this.given = [];
+    this.settle = Math.max(0, this.settle - dt);
     if (this.rejoin > 0) {
       this.rejoin = Math.max(0, this.rejoin - dt);
       if (this.rejoin === 0) this.dropPresses();
@@ -143,6 +155,7 @@ export class MatchScreen implements Screen {
         this.app.gamepads.endStep();
         this.renderer.handle(events);
         rumble(events, this.padPlayers);
+        if (events.some((e) => e.type === 'matchOver')) this.settle = SETTLE;
         this.app.sound.handle(events);
       }
     }
@@ -153,17 +166,17 @@ export class MatchScreen implements Screen {
 
   private drawMessage(): void {
     const { match } = this;
+    const pads = this.padPlayers.some((p) => p);
     const lost = this.lostPlayer;
     if (this.waiting && lost !== undefined) {
       const { name, colour } = PLAYERS[lost]!;
-      const help = 'PLUG IT IN AND PRESS A BUTTON, OR P TO RIDE ON WITHOUT IT';
+      const help = 'PLUG IT IN AND PRESS A BUTTON. START OR P RIDES ON WITHOUT IT';
       this.message(`${name}: CONTROLLER LOST`, help, colour);
       return;
     }
     if (this.paused) {
-      const pads = this.padPlayers.some((p) => p);
       const help = 'P TO RIDE ON, Q TO QUIT';
-      this.message('PAUSED', pads ? 'START OR P TO RIDE ON, RIGHT BUTTON OR Q TO QUIT' : help);
+      this.message('PAUSED', pads ? 'START OR P TO RIDE ON, RIGHT FACE BUTTON OR Q TO QUIT' : help);
       return;
     }
     if (this.rejoin > 0) {
@@ -179,8 +192,10 @@ export class MatchScreen implements Screen {
     const { winner } = match.round;
     const name = winner === null ? '' : PLAYERS[winner]!.name;
     const colour = winner === null ? COLOURS.text : PLAYERS[winner]!.colour;
-    if (match.phase === 'matchOver')
-      this.message(`${name} WINS THE MATCH`, 'ENTER OR BOTTOM BUTTON TO RIDE AGAIN', colour, 110);
+    const again = pads
+      ? 'BOTTOM FACE BUTTON OR ENTER TO RIDE AGAIN, RIGHT OR ESC FOR TITLE'
+      : 'ENTER TO RIDE AGAIN, ESC FOR TITLE';
+    if (match.phase === 'matchOver') this.message(`${name} WINS THE MATCH`, again, colour, 110);
     else if (winner === null) this.message('DRAW', 'NOBODY SCORES', COLOURS.text, 110);
     else this.message(`${name} WINS THE ROUND`, `FIRST TO ${match.target}`, colour, 110);
   }

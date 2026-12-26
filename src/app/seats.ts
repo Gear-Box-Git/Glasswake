@@ -21,8 +21,9 @@ export function padSeat(pad: Pad): Seat {
   return { human: true, pad: player, createController: () => player };
 }
 
-/** Four cycles: people on the keyboard first, then gamepads, then rivals. */
-export function mixedSeats(keyboard: Keyboard, humans: number, pads: readonly Pad[]): Seat[] {
+/** Four cycles: people on the keyboard first, then every gamepad, then rivals. */
+export function mixedSeats(keyboard: Keyboard, wanted: number, pads: readonly Pad[]): Seat[] {
+  const humans = Math.min(wanted, KEY_LAYOUTS.length - pads.length);
   return KEY_LAYOUTS.map((layout, i) => {
     const pad = pads[i - humans];
     if (i >= humans) return pad ? padSeat(pad) : rivalSeat;

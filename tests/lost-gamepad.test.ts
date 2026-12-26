@@ -21,18 +21,23 @@ vi.mock('../src/render/lettering', () => ({ drawText: vi.fn(), textWidth: () => 
 
 beforeEach(() => vi.mocked(drawText).mockClear());
 
-/** A person on gamepad 0 against one rival, past the countdown and riding. */
-function ride() {
+/** A person on gamepad 0 against a rival, or against a person on gamepad 1, past the countdown and riding. */
+function ride(two = false) {
   const b = bench();
+  const go = vi.fn();
   const { fake, pad } = b.plug(0);
+  const second = two ? b.plug(1) : undefined;
   const app: AppContext = {
     stage: { ctx: {} } as AppContext['stage'],
     keyboard: new Keyboard(new EventTarget() as unknown as Window),
     gamepads: b.gamepads,
     sound: silence,
-    go: () => {},
+    go,
   };
-  const screen = new MatchScreen(app, { arena: field, seats: [rivalSeat, padSeat(pad)] });
+  const screen = new MatchScreen(app, {
+    arena: field,
+    seats: [second ? padSeat(second.pad) : rivalSeat, padSeat(pad)],
+  });
   const match = screen.liveMatch!;
   /** What `main.ts` does each frame. */
   const frames = (n: number) => {
@@ -51,9 +56,10 @@ function ride() {
       .mock.calls.map((c) => c[1])
       .join(' ');
   };
-  return { ...b, fake, screen, match, frames, time, said };
+  return { ...b, go, fake, other: second?.fake, screen, match, frames, time, said };
 }
 
+const SETTLE_FRAMES = 60;
 const REJOIN_FRAMES = Math.ceil(SIM.match.rejoin * 60) + 2;
 
 it('stops the match, names the rider, and carries on after a count', () => {
@@ -135,11 +141,59 @@ it('pauses and rides on with Start, without pinching on the way out', () => {
   frames(1);
   const stopped = time();
   fake.release(9);
-  frames(10);
+  frames(SETTLE_FRAMES);
   expect(time()).toBe(stopped);
   fake.press(0);
   fake.press(9);
   frames(5);
   expect(time()).toBeGreaterThan(stopped);
   expect(match.round.riders[1]!.pinchLeft).toBe(0);
+});
+
+it('does not take Break for leaving just after someone else paused', () => {
+  const { go, fake, frames, plug } = ride();
+  const other = plug(1).fake;
+  fake.press(9);
+  frames(1);
+  other.press(1);
+  frames(5);
+  expect(go).not.toHaveBeenCalled();
+  other.release(1);
+  frames(SETTLE_FRAMES);
+  other.press(1);
+  frames(1);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it('does not take Pinch for a rematch as the match ends', () => {
+  const { go, fake, frames, match } = ride();
+  match.scores[0] = match.target - 1;
+  const rider = match.round.riders[1]!;
+  rider.x = 0;
+  frames(1);
+  expect(match.phase).toBe('matchOver');
+  fake.press(0);
+  frames(5);
+  expect(go).not.toHaveBeenCalled();
+  fake.release(0);
+  frames(SETTLE_FRAMES);
+  fake.press(0);
+  frames(1);
+  expect(go).toHaveBeenCalledTimes(1);
+});
+
+it.each([0, 5])('leaves nobody behind when Start comes %i frames after a loss', (late) => {
+  const { slots, frames, time, said, other } = ride(true);
+  slots[0] = null;
+  frames(late);
+  const stopped = time();
+  other!.press(9);
+  frames(5);
+  expect(time()).toBe(stopped);
+  expect(said()).toContain('CONTROLLER LOST');
+  other!.release(9);
+  frames(SETTLE_FRAMES);
+  other!.press(9);
+  frames(5);
+  expect(time()).toBeGreaterThan(stopped);
 });

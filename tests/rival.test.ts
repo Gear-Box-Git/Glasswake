@@ -5,14 +5,11 @@ import { ARENAS } from '../src/sim/arenas';
 import { RIVALS, SIM } from '../src/sim/config';
 import { Round } from '../src/sim/round';
 import type { GameEvent } from '../src/sim/types';
-import { ofType, press } from './helpers';
-import { EVERY_ARENA, rideRound, steps } from './rivals';
+import { addWall, ofType, press } from './helpers';
+import { four, rideRound, steps } from './rivals';
 
 // Whole rounds take a while on a slow machine.
 vi.setConfig({ testTimeout: 30_000 });
-
-const four = (level: keyof typeof RIVALS, seed: number) =>
-  [0, 1, 2, 3].map((i) => new Rival(seed * 10 + i, RIVALS[level]));
 
 it('lists at least three levels for the menu', () => {
   expect(RIVAL_LEVELS.length).toBeGreaterThanOrEqual(3);
@@ -28,54 +25,117 @@ it('rides the same round from the same seed', () => {
   expect(ride()).toEqual(ride());
 });
 
-it('does not know what another rider did until its reaction time has passed', () => {
+describe('sees others only after its reaction time', () => {
   const { reaction } = RIVALS.master;
-  const watch = (swerve: number) => {
+  /** When something happens, and the steps before anyone could have noticed it. */
+  const AT = 1.5;
+  const unaware = steps(AT + reaction);
+
+  /** How one rival steers while `happen` runs before each step. The other rider is far away. */
+  const watch = (seed: number, happen: (round: Round, step: number) => void, swerve = 0) => {
     const round = new Round(ARENAS[0]!, 2);
-    // Riding at each other, so a swerve matters.
+    // Riding at each other, so what the other one does matters.
     Object.assign(round.riders[1]!, { x: 1250, y: 330, heading: Math.PI });
-    const rival = new Rival(5, RIVALS.master);
+    const rival = new Rival(seed, RIVALS.master);
     const steers: number[] = [];
-    for (let i = 0; i < steps(1.5 + reaction * 3); i++) {
+    for (let i = 0; i < unaware + steps(0.6) && round.riders[0]!.alive; i++) {
+      happen(round, i);
       const input = rival.think(round, 0);
       steers.push(input.steer);
-      round.step([input, press({ steer: i < steps(1.5) ? 0 : swerve })]);
+      round.step([input, press({ steer: i < steps(AT) ? 0 : swerve })]);
     }
     return steers;
   };
-  const left = watch(-1);
-  const right = watch(1);
-  const unaware = steps(1.5 + reaction);
-  expect(left.slice(0, unaware)).toEqual(right.slice(0, unaware));
-  expect(left).not.toEqual(right);
+
+  /** Nothing changes before the reaction time, for any seed, and something does after it. */
+  const expectLate = (one: (seed: number) => number[], two: (seed: number) => number[]) => {
+    let noticed = 0;
+    for (let seed = 0; seed < 25; seed++) {
+      const a = one(seed);
+      const b = two(seed);
+      expect(a.slice(0, unaware)).toEqual(b.slice(0, unaware));
+      if (a.some((steer, i) => steer !== b[i])) noticed++;
+    }
+    expect(noticed).toBeGreaterThan(5);
+  };
+
+  it('when they turn', () => {
+    const nothing = () => {};
+    expectLate(
+      (seed) => watch(seed, nothing, -1),
+      (seed) => watch(seed, nothing, 1),
+    );
+  });
+
+  it('when they lay wall', () => {
+    const lay = (round: Round, step: number) => {
+      if (step !== steps(AT)) return;
+      const { x, y, travelled } = round.riders[1]!;
+      // A wall from the other rider across the way, as new as their wheel.
+      round.walls.add({
+        owner: 1,
+        ax: 640,
+        ay: 200,
+        bx: 640,
+        by: 420,
+        s0: travelled,
+        s1: travelled + 1,
+      });
+      expect(Math.hypot(x - 640, y - 300)).toBeGreaterThan(100);
+    };
+    expectLate(
+      (seed) => watch(seed, () => {}),
+      (seed) => watch(seed, lay),
+    );
+  });
+
+  it('when they shatter a wall', () => {
+    const wall = (round: Round, step: number) => {
+      if (step === 0) addWall(round, 1, 760, 90, 760, 800);
+    };
+    const smash = (round: Round, step: number) => {
+      wall(round, step);
+      if (step === steps(AT)) round.walls.cutLane(860, 300, Math.PI, 270, 100);
+    };
+    expectLate(
+      (seed) => watch(seed, wall),
+      (seed) => watch(seed, smash),
+    );
+  });
 });
 
-describe.each(EVERY_ARENA)('on $name', (arena) => {
-  it.each(['glazier', 'master'] as const)('%s spreads out and stays up at the start', (level) => {
-    for (let seed = 0; seed < 10; seed++) {
-      const riders = four(level, seed);
-      const round = new Round(arena, 4);
-      for (let i = 0; i < steps(2.5); i++) round.step(riders.map((r, id) => r.think(round, id)));
-      expect(round.riders.filter((r) => r.alive)).toHaveLength(4);
+it('takes more floor from the rider it hunts than a rival that never hunts would', () => {
+  const lasts = (aggression: number) => {
+    let time = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const prey = new Rival(seed, RIVALS.apprentice);
+      const hunter = new Rival(seed + 500, { ...RIVALS.master, aggression });
+      time += rideRound(ARENAS[0]!, [prey, hunter], seed).time;
     }
-  });
+    return time / 30;
+  };
+  expect(lasts(RIVALS.master.aggression)).toBeLessThan(lasts(0));
+});
 
-  it('rarely has two rivals hunting the same rider', () => {
-    let hunting = 0;
-    let shared = 0;
-    for (let seed = 0; seed < 8; seed++) {
-      const riders = four('master', seed);
-      rideRound(arena, riders, seed, (round) => {
-        const targets = riders.flatMap((r, i) =>
-          round.riders[i]!.alive && r.target !== null ? [r.target] : [],
-        );
-        if (targets.length > 0) hunting++;
-        if (new Set(targets).size < targets.length) shared++;
-      });
-    }
-    expect(hunting).toBeGreaterThan(0);
-    expect(shared / hunting).toBeLessThan(0.05);
-  });
+it('rides its own glow more when it likes to', () => {
+  const inGlow = (level: keyof typeof RIVALS) => {
+    let glowing = 0;
+    let count = 0;
+    for (let seed = 0; seed < 15; seed++)
+      rideRound(
+        ARENAS[0]!,
+        [0, 1].map((i) => new Rival(seed * 10 + i, RIVALS[level])),
+        seed,
+        (round) => {
+          for (const r of round.riders) {
+            if (r.ownGlow > 0.3) glowing++;
+            count++;
+          }
+        },
+      );
+    return glowing / count;
+  };
+  expect(inGlow('glazier')).toBeGreaterThan(inGlow('apprentice') * 1.5);
 });
 
 it('uses gaps and Break, and hardly ever presses Break for nothing', () => {

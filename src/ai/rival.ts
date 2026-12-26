@@ -1,8 +1,14 @@
-import { type RivalSkill, SIM } from '../sim/config';
-import { clamp, clipToLane, pointSegmentDistance, wrapAngle } from '../sim/geometry';
+import { RIVAL, type RivalSkill, SIM } from '../sim/config';
+import {
+  clamp,
+  clipToLane,
+  pointSegmentDistance,
+  segmentDistance,
+  wrapAngle,
+} from '../sim/geometry';
 import { Rng } from '../sim/rng';
 import type { Rider, Round } from '../sim/round';
-import type { RiderInput } from '../sim/types';
+import { NO_INPUT, type RiderInput } from '../sim/types';
 import type { WallSegment } from '../sim/walls';
 import type { Controller } from './controller';
 import { type Source, SpaceMap } from './space';
@@ -21,24 +27,8 @@ const NEXT = [0, -1, 1];
 const EFFORT = 90;
 /** Others' positions are remembered this often, in simulation steps. */
 const REMEMBER_EVERY = 4;
-/** Nobody hunts during the opening, so riders spread out first. */
-const OPENING = 5;
-/** Riders further away than this are left alone, unless only two are left. */
-const HUNT_RANGE = 650;
-/** Space is felt in multiples of this: a few seconds' worth of riding. */
-const ROOM = 30000;
-/** What one second less to live is worth, against everything else. */
-const DANGER = 6;
-
-/** Extra room left around where a rider will be one second from now. */
-const UNSURE = 25;
 
 const CRASH = SIM.rider.radius + SIM.wall.halfWidth + 1;
-/** Riders leave each other this much space, unless hunting, and most of all in the opening. */
-const ELBOW_ROOM = 260;
-const CROWDING = { opening: 2, later: 0.5 };
-/** The one being hunted still gets this share of it, or hunts would end in head-on crashes. */
-const HUNTED_ROOM = 0.45;
 
 interface Sighting {
   alive: boolean;
@@ -60,10 +50,28 @@ interface Pose {
   y: number;
   heading: number;
   steer: number;
+  /** What the bars were asked to do on the way here, and whether there was no wall to follow. */
+  wanted?: number;
+  lost?: boolean;
 }
+
+/** Everything a rival goes on when it decides: the present for itself, the recent past for others. */
+interface View {
+  round: Round;
+  me: Rider;
+  others: readonly Seen[];
+  /** Whether it knows of a wall that could crash it. */
+  canHit: (s: WallSegment) => boolean;
+  /** Walls that somebody just shattered, which it has not noticed yet. */
+  ghosts: readonly WallSegment[];
+}
+
+/** How to steer an imagined ride: a fixed curve, or along the nearest wall of a kind. */
+type Course = number | 'own wall' | 'rival wall';
 
 /** One imagined ride. */
 interface Ride {
+  /** What to do with the bars right now. */
   steer: number;
   /** Seconds until it goes wrong, up to the full foresight. */
   clear: number;
@@ -94,10 +102,11 @@ export class Rival implements Controller {
   private wait = 0;
   private moodUntil = 0;
   private hunting = false;
-  private input: RiderInput = { steer: 0, pinch: false, brk: false };
+  private input: RiderInput = NO_INPUT;
   private wander = 0;
   private wanderTo = 0;
   private effort = 0;
+  private brokeAt = -1;
 
   constructor(
     seed: number,
@@ -108,7 +117,9 @@ export class Rival implements Controller {
 
   think(round: Round, riderId: number): RiderInput {
     const me = round.riders[riderId]!;
+    if (!me.alive) return NO_INPUT;
     if (round !== this.round) this.startRound(round);
+    this.map.update();
     if (this.steps++ % REMEMBER_EVERY === 0) this.remember(round);
     this.wander += (this.wanderTo - this.wander) * SIM.dt * 4;
     if (this.wait-- <= 0) {
@@ -116,7 +127,6 @@ export class Rival implements Controller {
       // An uneven rhythm, so rivals neither move in step nor all think at once.
       this.wait = Math.round(every * this.rng.range(0.7, 1.3));
       this.wanderTo = this.rng.range(-1, 1) * this.skill.wobble;
-      this.map.update();
       this.input = this.decide(round, me);
     }
     const { steer, pinch, brk } = this.input;
@@ -133,8 +143,9 @@ export class Rival implements Controller {
     this.wait = Math.floor(this.rng.range(0, this.skill.thinkEvery / SIM.dt));
     this.target = null;
     this.hunting = false;
-    this.moodUntil = OPENING + this.rng.range(0, this.skill.huntRest);
-    this.input = { steer: 0, pinch: false, brk: false };
+    this.moodUntil = RIVAL.opening + this.rng.range(0, this.skill.huntRest);
+    this.input = NO_INPUT;
+    this.brokeAt = -1;
     this.wander = 0;
     this.wanderTo = 0;
   }
@@ -159,12 +170,19 @@ export class Rival implements Controller {
     const others = seen.filter((s) => s.id !== me.id && s.alive);
     this.chooseTarget(round.time, me, others);
 
-    map.picture(me.id, round.time - age, this.picture);
+    const seenAt = round.time - age;
+    map.picture(me.id, seenAt, this.picture);
     for (const o of others) map.block(this.picture, o.x, o.y, o.now.x, o.now.y);
 
     const canHit = (s: WallSegment) =>
       s.owner === me.id ? round.canHit(me, s) : s.s1 <= seen[s.owner]!.travelled;
-    const rides = FIRST.map((steer) => this.imagine(round, me, others, steer, canHit));
+    const ghosts = map.fallenSince(seenAt, this.brokeAt).filter(canHit);
+    for (const g of ghosts) map.block(this.picture, g.ax, g.ay, g.bx, g.by);
+    const view: View = { round, me, others, canHit, ghosts };
+    const courses: Course[] = [...FIRST];
+    if (skill.glowLove > 0) courses.push('own wall');
+    if (skill.chargeLove > 0 && me.charge < 1) courses.push('rival wall');
+    const rides = courses.flatMap((course) => this.imagine(view, course) ?? []);
     const longest = Math.max(...rides.map((r) => r.clear));
 
     let best = rides[0]!;
@@ -178,9 +196,9 @@ export class Rival implements Controller {
         space +
         this.comfort(me, ride) -
         this.crowding(round.time, others, ride) -
-        (skill.foresight - ride.clear) * DANGER -
-        (hopeless ? DANGER : 0) -
-        Math.abs(ride.steer - this.input.steer) * 0.04 +
+        (skill.foresight - ride.clear) * RIVAL.danger -
+        (hopeless ? RIVAL.danger : 0) -
+        Math.abs(ride.steer - this.input.steer) * RIVAL.steady +
         this.rng.range(-1, 1) * skill.misjudge;
       if (score > bestScore) {
         best = ride;
@@ -191,13 +209,19 @@ export class Rival implements Controller {
 
     // Release first: only a fresh press counts.
     if (!this.input.brk && me.charge === 1 && skill.breakAbove < Infinity) {
-      const smash = this.imagineBreak(round, me, others, canHit);
-      if (smash !== null && smash > bestScore + skill.breakAbove)
+      const smash = this.imagineBreak(view);
+      if (smash !== null && smash > bestScore + skill.breakAbove) {
+        this.brokeAt = round.time;
         return { steer: 0, pinch: false, brk: true };
+      }
     }
 
     let pinch = false;
-    const canPinch = me.pinchLeft === 0 && me.pinchCooldown === 0 && !this.input.pinch;
+    const canPinch =
+      round.time > RIVAL.opening &&
+      me.pinchLeft === 0 &&
+      me.pinchCooldown === 0 &&
+      !this.input.pinch;
     if (canPinch && skill.pinchAbove < Infinity && best.clear >= skill.foresight - 1e-6)
       pinch = this.spaceAfter(me, others, best, SIM.pinch.gap) > bestSpace + skill.pinchAbove;
     return { steer: best.steer, pinch, brk: false };
@@ -221,7 +245,7 @@ export class Rival implements Controller {
       this.target = others[0]!.id;
       return;
     }
-    let nearest = HUNT_RANGE;
+    let nearest: number = RIVAL.huntRange;
     for (const o of others) {
       const d = Math.hypot(o.x - me.x, o.y - me.y);
       const taken = others.some((p) => p !== o && Math.hypot(o.x - p.x, o.y - p.y) < d);
@@ -235,31 +259,32 @@ export class Rival implements Controller {
    * The best ride that begins with a given curve. The first `PLAN` seconds are weighed up in full.
    * After that it only looks for some way to stay alive as far ahead as it can think.
    */
-  private imagine(
-    round: Round,
-    me: Rider,
-    others: readonly Seen[],
-    steer: number,
-    canHit: (s: WallSegment) => boolean,
-  ): Ride {
+  private imagine(view: View, course: Course): Ride | null {
+    const { me } = view;
     const { foresight } = this.skill;
     const plan = Math.min(PLAN, foresight);
     const first: Pose[] = [{ x: me.x, y: me.y, heading: me.heading, steer: me.steer }];
-    const turned = this.ride(round, me, others, first, steer, 0, FIRST_CURVE, canHit);
+    const turned = this.ride(view, first, course, 0, FIRST_CURVE);
+    const steer = first[1]?.wanted ?? 0;
+    if (first[1]?.lost) return null;
     if (turned < FIRST_CURVE) return { steer, clear: turned, path: first, own: 0, rival: 0 };
 
-    const rides = SECOND.map((then) => {
-      const path = [...first];
-      const clear = this.ride(round, me, others, path, then, FIRST_CURVE, plan, canHit);
-      const ride: Ride = { steer, clear, path, ...this.glowAlong(round, me, path, canHit) };
-      const worth = this.comfort(me, ride) - (plan - clear) * DANGER - Math.abs(then) * 0.05;
-      return { ride, worth };
-    }).sort((a, b) => b.worth - a.worth);
+    const next: readonly Course[] = typeof course === 'number' ? SECOND : [course];
+    const rides = next
+      .map((then) => {
+        const path = [...first];
+        const clear = this.ride(view, path, then, FIRST_CURVE, plan);
+        const ride: Ride = { steer, clear, path, ...this.glowAlong(view, path) };
+        const worth =
+          this.comfort(me, ride) - (plan - clear) * RIVAL.danger - (then === 0 ? 0 : 0.035);
+        return { ride, worth };
+      })
+      .sort((a, b) => b.worth - a.worth);
     let best = rides[0]!.ride;
     this.effort = EFFORT;
     for (const { ride } of rides) {
       if (ride.clear < plan) continue;
-      const clear = this.survive(round, me, others, [...ride.path], plan, canHit);
+      const clear = this.survive(view, [...ride.path], plan);
       if (ride === best || clear > best.clear + 0.3) best = { ...ride, clear };
       if (clear >= foresight - 1e-6) break;
     }
@@ -267,22 +292,15 @@ export class Rival implements Controller {
   }
 
   /** The longest it can stay clear from the end of `path`, trying one curve after another. */
-  private survive(
-    round: Round,
-    me: Rider,
-    others: readonly Seen[],
-    path: Pose[],
-    from: number,
-    canHit: (s: WallSegment) => boolean,
-  ): number {
+  private survive(view: View, path: Pose[], from: number): number {
     const { foresight } = this.skill;
     if (from >= foresight - 1e-6) return foresight;
     const until = Math.min(foresight, from + NEXT_CURVE);
     const length = path.length;
     let longest = from;
     for (const steer of NEXT) {
-      let clear = this.ride(round, me, others, path, steer, from, until, canHit);
-      if (clear === until) clear = this.survive(round, me, others, path, until, canHit);
+      let clear = this.ride(view, path, steer, from, until);
+      if (clear === until) clear = this.survive(view, path, until);
       path.length = length;
       longest = Math.max(longest, clear);
       if (longest >= foresight - 1e-6 || this.effort <= 0) break;
@@ -291,20 +309,15 @@ export class Rival implements Controller {
   }
 
   /** Ride on from the end of `path`, adding to it. Returns the time at which it goes wrong. */
-  private ride(
-    round: Round,
-    me: Rider,
-    others: readonly Seen[],
-    path: Pose[],
-    steer: number,
-    from: number,
-    until: number,
-    canHit: (s: WallSegment) => boolean,
-  ): number {
+  private ride(view: View, path: Pose[], course: Course, from: number, until: number): number {
+    const { round, me, others, canHit, ghosts } = view;
     let { x, y, heading, steer: bars } = path[path.length - 1]!;
     for (let time = from; time < until - 1e-6; time += TICK) {
       this.effort--;
       const before = bars;
+      const along =
+        typeof course === 'number' ? course : this.steerAlong(view, course, x, y, heading);
+      const steer = along ?? 0;
       bars += clamp(steer - bars, -SIM.rider.steerRate * TICK, SIM.rider.steerRate * TICK);
       const turn = ((before + bars) / 2) * SIM.rider.turnRate * TICK;
       x += Math.cos(heading + turn / 2) * me.speed * TICK;
@@ -320,21 +333,52 @@ export class Rival implements Controller {
         (this.map.edgeAtLeast(fx, fy) < edgeRoom + SIM.rider.length &&
           round.arena.distanceToSegment(x, y, fx, fy) < edgeRoom) ||
         round.walls.touching(x, y, fx, fy, room, canHit) ||
+        ghosts.some((g) => segmentDistance(x, y, fx, fy, g.ax, g.ay, g.bx, g.by) < room) ||
         others.some((o) => inTheWay(o, time + TICK, fx, fy, room)) ||
         crossesItself(path, fx, fy, room)
       )
         return time;
-      path.push({ x, y, heading, steer: bars });
+      path.push({ x, y, heading, steer: bars, wanted: steer, lost: along === null });
     }
     return until;
   }
 
+  /** How to steer to settle beside the nearest wall of a kind, or null if none is near. */
+  private steerAlong(
+    { round, me, canHit }: View,
+    course: Course,
+    x: number,
+    y: number,
+    heading: number,
+  ): number | null {
+    const { followFrom, followAt } = RIVAL;
+    const own = course === 'own wall';
+    const ahead = SIM.rider.length;
+    const fx = x + Math.cos(heading) * ahead;
+    const fy = y + Math.sin(heading) * ahead;
+    const newest = me.travelled - SIM.glow.ownGrace;
+    const wall = round.walls.touching(
+      fx,
+      fy,
+      fx,
+      fy,
+      followFrom,
+      (s) => canHit(s) && (own ? s.owner === me.id && s.s1 < newest : s.owner !== me.id),
+    );
+    if (!wall) return null;
+    // Ride the way the wall runs, whichever of its two directions is closer to our own.
+    let along = Math.atan2(wall.by - wall.ay, wall.bx - wall.ax);
+    if (Math.cos(along - heading) < 0) along += Math.PI;
+    // Positive when the wall is on the right.
+    const side = (wall.ay - fy) * Math.cos(along) - (wall.ax - fx) * Math.sin(along);
+    const drift = clamp((Math.abs(side) - followAt) / 70, -0.6, 0.6) * Math.sign(side);
+    return clamp(wrapAngle(along + drift - heading) * 2.5, -1, 1);
+  }
+
   /** Average strength of the two kinds of glow along a ride. */
   private glowAlong(
-    round: Round,
-    me: Rider,
+    { round, me, canHit }: View,
     path: readonly Pose[],
-    canHit: (s: WallSegment) => boolean,
   ): { own: number; rival: number } {
     const { radius, core, ownGrace } = SIM.glow;
     let own = 0;
@@ -367,19 +411,22 @@ export class Rival implements Controller {
     return glowLove * (own - rival * (SIM.glow.rivalDrag / SIM.glow.ownBoost)) + charge;
   }
 
-  /** How uncomfortably close a ride would end to other riders. */
+  /** How uncomfortably close a ride would come to other riders, half way and at its end. */
   private crowding(time: number, others: readonly Seen[], { path }: Ride): number {
-    const { x, y } = front(path[path.length - 1]!);
+    const { opening, elbowRoom, huntedRoom, crowding } = RIVAL;
     let worst = 0;
     for (const { id, now, speed } of others) {
-      const room = id === this.target ? ELBOW_ROOM * HUNTED_ROOM : ELBOW_ROOM;
+      const room = id === this.target ? elbowRoom * huntedRoom : elbowRoom;
       const by = front(now);
-      const far = speed * (path.length - 1) * TICK;
-      const toX = by.x + Math.cos(now.heading) * far;
-      const toY = by.y + Math.sin(now.heading) * far;
-      worst = Math.max(worst, 1 - Math.hypot(x - toX, y - toY) / room);
+      for (const i of [path.length >> 1, path.length - 1]) {
+        const { x, y } = front(path[i]!);
+        const far = speed * i * TICK;
+        const toX = by.x + Math.cos(now.heading) * far;
+        const toY = by.y + Math.sin(now.heading) * far;
+        worst = Math.max(worst, 1 - Math.hypot(x - toX, y - toY) / room);
+      }
     }
-    return worst * this.skill.spaceLove * (time < OPENING ? CROWDING.opening : CROWDING.later);
+    return worst * this.skill.spaceLove * (time < opening ? crowding.opening : crowding.later);
   }
 
   /** What the floor is worth at the end of a ride that leaves its first `gap` units without wall. */
@@ -410,18 +457,14 @@ export class Rival implements Controller {
     const level = ((ride.path.length - 1) * step) / map.cell;
     sources.push({ id: me.id, ...front(end), level });
     const areas = map.share(scratch, sources, level + skill.sight / map.cell);
-    const mine = Math.log(1 + areas[me.id]! / ROOM);
-    const theirs = this.target === null ? 0 : Math.log(1 + areas[this.target]! / ROOM);
+    const mine = Math.log(1 + areas[me.id]! / RIVAL.room);
+    const theirs = this.target === null ? 0 : Math.log(1 + areas[this.target]! / RIVAL.room);
     return (mine - theirs * skill.aggression) * skill.spaceLove;
   }
 
   /** How good it would be to press Break now and ride straight through. Null if it would not fire. */
-  private imagineBreak(
-    round: Round,
-    me: Rider,
-    others: readonly Seen[],
-    canHit: (s: WallSegment) => boolean,
-  ): number | null {
+  private imagineBreak(view: View): number | null {
+    const { round, me, others, canHit } = view;
     const { reach, runOn, halfWidth } = SIM.break;
     const { x, y } = front(me);
     const farX = x + Math.cos(me.heading) * reach;
@@ -431,9 +474,13 @@ export class Rival implements Controller {
       canHit(s) && !clipToLane(s.ax, s.ay, s.bx, s.by, x, y, me.heading, reach + runOn, halfWidth);
     const path: Pose[] = [{ x: me.x, y: me.y, heading: me.heading, steer: me.steer }];
     const { foresight } = this.skill;
-    const clear = this.ride(round, me, others, path, 0, 0, foresight, stays);
+    const clear = this.ride({ ...view, canHit: stays, ghosts: [] }, path, 0, 0, foresight);
     const ride: Ride = { steer: 0, clear, path, own: 0, rival: 0 };
-    return this.spaceAfter(me, others, ride, me.pinchLeft, true) - (foresight - clear) * DANGER;
+    return (
+      this.spaceAfter(me, others, ride, me.pinchLeft, true) -
+      this.crowding(round.time, others, ride) -
+      (foresight - clear) * RIVAL.danger
+    );
   }
 }
 
@@ -477,7 +524,7 @@ function inTheWay(o: Seen, time: number, x: number, y: number, room: number): bo
   const far = o.speed * time + SIM.rider.length;
   const toX = now.x + Math.cos(now.heading) * far;
   const toY = now.y + Math.sin(now.heading) * far;
-  const wide = room + SIM.rider.radius + Math.min(time, 1) * UNSURE;
+  const wide = room + SIM.rider.radius + Math.min(time, 1) * RIVAL.unsure;
   return (
     pointSegmentDistance(x, y, now.x, now.y, toX, toY) < wide ||
     pointSegmentDistance(x, y, o.x, o.y, now.x, now.y) < room

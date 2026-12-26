@@ -76,6 +76,32 @@ export const SIM = {
   match: { target: 3, countdown: 2.4, roundOver: 2.4, rejoin: 2.4 },
 } as const;
 
+/** What every computer rival has in common, whatever its level. */
+export const RIVAL = {
+  /** Nobody hunts or pinches during the opening, so riders spread out first. */
+  opening: 5,
+  /** Riders further away than this are left alone, unless only two are left. */
+  huntRange: 650,
+  /** Riders leave each other this much space, and most of all in the opening. */
+  elbowRoom: 260,
+  crowding: { opening: 2, later: 0.5 },
+  /** The one being hunted still gets this share of it, or hunts would end in head-on crashes. */
+  huntedRoom: 0.45,
+  /** Floor this close to a wall is not counted as space: there is no room to turn. */
+  tight: 42,
+  /** Space is felt in multiples of this: a few seconds' worth of riding. */
+  room: 30000,
+  /** What one second less to live is worth, against everything else. */
+  danger: 6,
+  /** What changing its mind costs. Keeps it from twitching. */
+  steady: 0.04,
+  /** Extra room left around where a rider will be one second from now. */
+  unsure: 25,
+  /** Following a wall: how near it must be to start, and how far from it to ride. */
+  followFrom: 130,
+  followAt: 30,
+} as const;
+
 /** How one difficulty level of computer rival rides. Times are seconds and distances arena units. */
 export interface RivalSkill {
   /** How old its view of the other riders and their newest wall is. */
@@ -110,12 +136,12 @@ export interface RivalSkill {
 export const RIVALS = {
   /** Keeps its distance and never picks a fight. Sees trouble late and near. */
   apprentice: {
-    reaction: 0.35,
-    thinkEvery: 0.2,
+    reaction: 0.4,
+    thinkEvery: 0.22,
     foresight: 1.4,
     sight: 260,
     wobble: 0.25,
-    misjudge: 0.35,
+    misjudge: 0.45,
     margin: 12,
     spaceLove: 0.7,
     glowLove: 0,
@@ -136,7 +162,7 @@ export const RIVALS = {
     misjudge: 0.12,
     margin: 7,
     spaceLove: 1.7,
-    glowLove: 0.35,
+    glowLove: 0.8,
     chargeLove: 0.5,
     aggression: 0.35,
     huntFor: 4,
@@ -152,9 +178,9 @@ export const RIVALS = {
     sight: 2000,
     wobble: 0.06,
     misjudge: 0.04,
-    margin: 4,
+    margin: 6,
     spaceLove: 2.5,
-    glowLove: 0.2,
+    glowLove: 0.6,
     chargeLove: 0.15,
     aggression: 0.8,
     huntFor: 8,

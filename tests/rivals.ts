@@ -1,7 +1,8 @@
 import type { Controller } from '../src/ai/controller';
+import { Rival } from '../src/ai/rival';
 import type { ArenaDef } from '../src/sim/arena';
 import { ARENAS } from '../src/sim/arenas';
-import { SIM } from '../src/sim/config';
+import { RIVALS, SIM } from '../src/sim/config';
 import { Round } from '../src/sim/round';
 import { type GameEvent, NO_INPUT } from '../src/sim/types';
 
@@ -62,3 +63,7 @@ export function rideRound(
 
 /** The number of steps in some seconds. */
 export const steps = (seconds: number) => Math.round(seconds / SIM.dt);
+
+/** Four rivals of one level. */
+export const four = (level: keyof typeof RIVALS, seed: number) =>
+  [0, 1, 2, 3].map((i) => new Rival(seed * 10 + i, RIVALS[level]));

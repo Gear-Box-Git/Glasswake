@@ -1,4 +1,4 @@
-import { SIM } from '../sim/config';
+import { RIVAL, SIM } from '../sim/config';
 import { pointSegmentDistance } from '../sim/geometry';
 import type { Round } from '../sim/round';
 import type { WallSegment } from '../sim/walls';
@@ -7,9 +7,6 @@ import type { WallSegment } from '../sim/walls';
 const SQUARES = 2600;
 /** Never finer than this. It is already narrower than the smallest hole a cycle fits through. */
 const MIN_CELL = 20;
-
-/** Floor this close to a wall is not counted as space. */
-const TIGHT = 34;
 
 /** Where a rider's space starts to spread from. `level` is a head start, in squares ridden. */
 export interface Source {
@@ -54,6 +51,8 @@ export class SpaceMap {
   private readonly since: Float64Array;
   private readonly owner: Int8Array;
   private segments = 0;
+  private standing: WallSegment[] = [];
+  private fallen: { wall: WallSegment; time: number }[] = [];
   private cuts = 0;
 
   private readonly queue: Int32Array;
@@ -68,7 +67,7 @@ export class SpaceMap {
     const w = Math.max(...xs) - Math.min(...xs);
     const h = Math.max(...ys) - Math.min(...ys);
     this.cell = Math.max(MIN_CELL, Math.sqrt((w * h) / SQUARES));
-    this.reach = Math.max(TIGHT, this.cell * 0.75);
+    this.reach = Math.max(RIVAL.tight, this.cell * 0.75);
     // A ring of solid squares around the outside means spreading never has to check for the end.
     this.cols = Math.ceil(w / this.cell) + 2;
     this.rows = Math.ceil(h / this.cell) + 2;
@@ -85,7 +84,7 @@ export class SpaceMap {
     this.sides = [1, -1, this.cols, -this.cols];
     this.corners = [this.cols + 1, this.cols - 1, 1 - this.cols, -1 - this.cols];
 
-    const clear = Math.max(TIGHT, this.cell * 0.75);
+    const clear = Math.max(RIVAL.tight, this.cell * 0.75);
     for (let cy = 1; cy < this.rows - 1; cy++)
       for (let cx = 1; cx < this.cols - 1; cx++) {
         const x = this.middleX(cx);
@@ -117,14 +116,27 @@ export class SpaceMap {
     return this.edgeRoom[this.row(y) * this.cols + this.column(x)]! - this.cell * 0.75;
   }
 
-  /** Take in every wall laid or shattered since the last call. */
+  /** Take in every wall laid or shattered since the last call. Call it every step. */
   update(): void {
     const { walls, time } = this.round;
+    if (this.cuts < walls.cuts.length) {
+      const gone = this.standing.filter((s) => !s.alive).map((wall) => ({ wall, time }));
+      this.fallen = [...this.fallen.filter((f) => f.time > time - 1), ...gone];
+      this.standing = this.standing.filter((s) => s.alive);
+    }
     for (; this.cuts < walls.cuts.length; this.cuts++) this.reopen(this.cuts);
     for (; this.segments < walls.segments.length; this.segments++) {
       const s = walls.segments[this.segments]!;
-      if (s.alive) this.cover(s, time);
+      if (!s.alive) continue;
+      this.standing.push(s);
+      this.cover(s, time);
     }
+  }
+
+  /** Walls shattered after `since`, leaving out those shattered by a Break pressed at `own`. */
+  fallenSince(since: number, own: number): WallSegment[] {
+    const mine = (time: number) => time >= own && time < own + SIM.dt * 2.5;
+    return this.fallen.filter((f) => f.time > since && !mine(f.time)).map((f) => f.wall);
   }
 
   private cover(s: WallSegment, time: number): void {

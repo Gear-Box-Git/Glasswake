@@ -24,4 +24,5 @@ export const RIVAL_LEVELS: readonly RivalLevel[] = [
   level('master', 'Master', 'Reads the whole floor and boxes you in'),
 ];
 
-export const DEFAULT_LEVEL = RIVAL_LEVELS[1]!;
+/** What someone new to the game meets. */
+export const DEFAULT_LEVEL = RIVAL_LEVELS[0]!;

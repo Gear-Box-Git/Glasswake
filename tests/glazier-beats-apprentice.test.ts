@@ -14,6 +14,6 @@ describe.each(EVERY_ARENA)('on $name', (arena) => {
       expect(round.over).toBe(true);
       if (round.winner !== null) wins[round.winner]!++;
     }
-    expect(wins[1]).toBeGreaterThan(wins[0]! * 1.2);
+    expect(wins[1]).toBeGreaterThan(wins[0]! * 1.4);
   });
 });

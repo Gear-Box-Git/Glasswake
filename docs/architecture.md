@@ -1,0 +1,42 @@
+# How Glasswake fits together
+
+```
+input / ai  -- RiderInput -->  sim  -- state, GameEvent -->  render, audio
+                                ^
+                        app (screens, fixed steps)
+```
+
+The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` per rider and returns the `GameEvent`s that happened. Drawing and sound read the state and listen to the events. They never change it.
+
+| Folder       | Does                                   | Start at                            |
+| ------------ | -------------------------------------- | ----------------------------------- |
+| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts` |
+| `src/ai`     | Computer rivals                        | `controller.ts`                     |
+| `src/input`  | Human players                          | `keyboard.ts`                       |
+| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`         |
+| `src/audio`  | Sound and music                        | `sound.ts`                          |
+| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`      |
+
+## Coordinates
+
+An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points right, and positive steering turns right. A rider's `x, y` is the rear axle, where the wall comes out; the front axle is `SIM.rider.length` ahead. All of the body between them can crash. The handlebars cannot.
+
+## Walls
+
+`WallField.segments` only grows. `cuts` gains an area whenever wall is shattered. Each segment records how far its owner had ridden at both ends (`s0`, `s1`), and two segments join exactly when those match. `runs(owner)` gives unbroken stretches. `WallLayer` paints only new segments each frame and repaints only the area of each new cut.
+
+## Where each part plugs in
+
+**Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Riders are listed as `Seat`s (`src/app/seats.ts`); a seat makes its own controller. `round.canHit` says whether a wall can crash a rider.
+
+**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. Give it a `Seat`. Buttons are held states; the simulation acts on the press. Menus will need gamepad navigation as well.
+
+**Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
+
+**Art.** Colours are in `palette.ts`, one drawing job per file beside it. The colour-blind marks belong in `PLAYERS`, drawn by `cycle.ts`, `wall-layer.ts` and `hud.ts`.
+
+**Sound.** Implement `Sound` and pass it in `main.ts` in place of `silence`. Browsers and Electron allow audio only after a key or button press.
+
+**Menus and settings.** Each menu is a `Screen`. `MatchSetup` is what a menu hands to a match. `TitleScreen` is a stand-in to be replaced.
+
+**Packaging.** `npm run build` writes a self-contained page to `dist/` that opens from disk. The desktop shell loads that.

@@ -5,7 +5,7 @@ export default {
   appId: 'io.github.gear-box-git.glasswake',
   copyright: 'Glasswake contributors',
   extraMetadata: { version },
-  directories: { output: '../release', buildResources: 'build' },
+  directories: { output: '../release' },
   files: ['main.js', { from: '../dist', to: 'dist' }],
   extraFiles: [{ from: '../docs/how-to-play.md', to: 'How to play.txt' }],
   electronLanguages: ['en-US'],
@@ -16,7 +16,7 @@ export default {
     onlyLoadAppFromAsar: true,
   },
   win: {
-    icon: 'build/icon.png',
+    icon: '../art/icon.png',
     target: [
       { target: 'portable', arch: 'x64' },
       { target: 'zip', arch: 'x64' },

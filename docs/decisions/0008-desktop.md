@@ -1,4 +1,4 @@
-# 3. How the Windows game is packaged
+# 8. How the Windows game is packaged
 
 - **A portable `.exe` and a `.zip`, no installer.** Nothing to install or remove. The `.exe` unpacks itself on each start, so the `.zip` starts faster.
 - **`desktop/` has its own `package.json`.** Working on the game does not need Electron's large download.

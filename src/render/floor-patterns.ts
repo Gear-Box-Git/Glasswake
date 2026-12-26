@@ -121,4 +121,10 @@ export const PATTERNS = { plates, tiles, boards, lattice, rings } as const;
  */
 export const FLOORS: Readonly<Record<string, () => FloorPattern>> = {
   'workshop-roof': PATTERNS.plates,
+  'kiln-walk': PATTERNS.rings,
+  'chimney-pots': PATTERNS.tiles,
+  crossbeams: PATTERNS.boards,
+  hourglass: PATTERNS.plates,
+  'lead-lines': PATTERNS.lattice,
+  offcut: PATTERNS.boards,
 };

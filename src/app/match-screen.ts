@@ -180,13 +180,12 @@ export class MatchScreen implements Screen {
       return;
     }
     if (this.rejoin > 0) {
-      this.rejoinCount();
+      this.count('RIDING ON', this.rejoin / SIM.match.rejoin);
       return;
     }
     if (match.phase === 'riding') return;
     if (match.phase === 'countdown') {
-      const count = Math.ceil((match.timer / SIM.match.countdown) * 3);
-      this.message(String(count), `ROUND ${match.roundNumber}`);
+      this.count(`ROUND ${match.roundNumber}`, match.timer / SIM.match.countdown);
       return;
     }
     const { winner } = match.round;
@@ -200,10 +199,10 @@ export class MatchScreen implements Screen {
     else this.message(`${name} WINS THE ROUND`, `FIRST TO ${match.target}`, colour, 110);
   }
 
-  /** Sits above the arena, so everyone can see the walls they are about to ride between. */
-  private rejoinCount(): void {
+  /** Counts 3, 2, 1 above the arena, so nothing covers the riders or the walls between them. */
+  private count(what: string, left: number): void {
     const { ctx } = this.app.stage;
-    const text = `RIDING ON IN ${Math.ceil((this.rejoin / SIM.match.rejoin) * 3)}`;
+    const text = `${what} IN ${Math.ceil(left * 3)}`;
     drawPanel(ctx, 40, 10, textWidth(text, 28) + 48, 56);
     drawText(ctx, text, 64, 24, { size: 28, colour: COLOURS.text });
   }

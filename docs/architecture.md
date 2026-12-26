@@ -33,7 +33,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
 
-**Art.** Colours are in `palette.ts`, one drawing job per file beside it. The colour-blind marks belong in `PLAYERS`, drawn by `cycle.ts`, `wall-layer.ts` and `hud.ts`.
+**Art.** Colours and marks are in `palette.ts`, one drawing job per file beside it. `MatchRenderer` takes a `RenderOptions` object (`options.ts`) and reads it every frame, so a settings screen only changes its fields. `MatchScreen` does not pass one yet; the menus will. `drawChip` in `marks.ts` draws a rider's colour with their mark, for use beside a name. `Logo` draws the title. An arena's floor is picked in `FLOORS` (`floor-patterns.ts`). The app icon is `public/icon.svg`, with a large copy in `art/icon.png`.
 
 **Sound.** Each screen says what is going on through `liveMatch`, `humans` and `paused`. `app.sound.setVolumes` is for the settings screen, which also saves them. `app.sound.menu` plays menu blips. New effects are recipes in `bank.ts`, played from `engine.ts`; the music is written out in `score.ts`. Browsers and Electron allow audio only after a key or button press, which `web-sound.ts` waits for. To hear changes, run `npm run dev` and open `/tools/listen.html`.
 

@@ -1,6 +1,6 @@
 import type { AppContext, Screen } from './app/screen';
 import { TitleScreen } from './app/title-screen';
-import { silence } from './audio/sound';
+import { WebSound } from './audio/web-sound';
 import { Keyboard } from './input/keyboard';
 import { Stage } from './render/view';
 import './style.css';
@@ -10,7 +10,7 @@ let screen: Screen;
 const app: AppContext = {
   stage,
   keyboard: new Keyboard(window),
-  sound: silence,
+  sound: new WebSound(),
   go: (next) => {
     screen = next;
   },
@@ -29,7 +29,11 @@ function frame(now: number): void {
   last = now;
   stage.fit();
   screen.frame(dt);
-  app.sound.update(screen.liveMatch ?? null, dt);
+  app.sound.update({
+    match: screen.liveMatch ?? null,
+    humans: screen.humans ?? [],
+    paused: screen.paused ?? false,
+  });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

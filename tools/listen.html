@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Glasswake listening room</title>
+    <style>
+      body { margin: 40px auto; max-width: 760px; padding: 0 16px; background: #1f0b33; color: #fff; font: 17px/1.5 system-ui; }
+      button { margin: 4px; padding: 8px 14px; font: inherit; }
+      audio { display: block; width: 100%; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Glasswake listening room</h1>
+    <p>For checking sound by ear while working on it. This page is not part of the game.</p>
+    <h2>Single sounds</h2>
+    <div id="sounds"></div>
+    <h2>Mixes, made by the game's own sound engine</h2>
+    <div id="mixes"></div>
+    <div id="players"></div>
+    <script type="module" src="./listen.ts"></script>
+  </body>
+</html>

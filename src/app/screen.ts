@@ -14,8 +14,12 @@ export interface AppContext {
 
 /** One screen at a time is showing: the title, a match, and later menus and settings. */
 export interface Screen {
-  /** A match for sound to follow. Leave it out, or null, when nothing is being ridden. */
+  /** A match for sound to follow. Leave it out, or null, in menus. */
   readonly liveMatch?: Match | null;
+  /** Riders controlled by people, so sound can favour them. */
+  readonly humans?: readonly number[];
+  /** The ride is on hold: its sound and music stop, and carry on from the same place later. */
+  readonly paused?: boolean;
   /** A key was pressed. Held keys do not repeat. */
   key?(code: string): void;
   /** The window lost focus. */

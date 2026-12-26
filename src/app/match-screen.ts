@@ -24,9 +24,9 @@ export class MatchScreen implements Screen {
   private readonly match: Match;
   private readonly controllers: Controller[];
   private readonly renderer: MatchRenderer;
-  private readonly humans: number[];
+  readonly humans: readonly number[];
   private owed = 0;
-  private paused = false;
+  paused = false;
 
   constructor(
     private readonly app: AppContext,
@@ -40,9 +40,8 @@ export class MatchScreen implements Screen {
     this.renderer = new MatchRenderer(app.stage, this.match, this.humans);
   }
 
-  /** The match being ridden, or null while paused. */
-  get liveMatch(): Match | null {
-    return this.paused ? null : this.match;
+  get liveMatch(): Match {
+    return this.match;
   }
 
   key(code: string): void {

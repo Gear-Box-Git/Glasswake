@@ -14,7 +14,7 @@ The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` 
 | `src/ai`     | Computer rivals                        | `controller.ts`                     |
 | `src/input`  | Human players                          | `keyboard.ts`                       |
 | `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`         |
-| `src/audio`  | Sound and music                        | `sound.ts`                          |
+| `src/audio`  | Sound and music                        | `sound.ts`, `engine.ts`             |
 | `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`      |
 
 ## Coordinates
@@ -35,7 +35,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Art.** Colours are in `palette.ts`, one drawing job per file beside it. The colour-blind marks belong in `PLAYERS`, drawn by `cycle.ts`, `wall-layer.ts` and `hud.ts`.
 
-**Sound.** Implement `Sound` and pass it in `main.ts` in place of `silence`. Browsers and Electron allow audio only after a key or button press.
+**Sound.** Each screen says what is going on through `liveMatch`, `humans` and `paused`. `app.sound.setVolumes` is for the settings screen, which also saves them. `app.sound.menu` plays menu blips. New effects are recipes in `bank.ts`, played from `engine.ts`; the music is written out in `score.ts`. Browsers and Electron allow audio only after a key or button press, which `web-sound.ts` waits for. To hear changes, run `npm run dev` and open `/tools/listen.html`.
 
 **Menus and settings.** Each menu is a `Screen`. `MatchSetup` is what a menu hands to a match. `TitleScreen` is a stand-in to be replaced.
 

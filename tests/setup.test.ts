@@ -1,10 +1,13 @@
 import { expect, it, vi } from 'vitest';
+import { MatchScreen } from '../src/app/match-screen';
 import type { AppContext } from '../src/app/screen';
 import { SettingsStore } from '../src/app/settings';
 import { SetupScreen } from '../src/app/setup-screen';
 import { silence } from '../src/audio/sound';
 import { Keyboard } from '../src/input/keyboard';
 import { bench } from './fake-gamepad';
+
+vi.mock('../src/render/renderer', () => ({ MatchRenderer: class {} }));
 
 function setup() {
   const pads = bench();
@@ -38,4 +41,9 @@ it('adds a rider for each gamepad that joins, up to four, and never starts witho
   screen.action('accept', all[3]);
   screen.action('pause', all[3]);
   expect(go).not.toHaveBeenCalled();
+
+  // The highlight is still on Start, for whoever already has a cycle.
+  screen.action('accept', all[0]);
+  expect(settings.value.picks).toEqual(['keys-0', 'pad-0', 'pad-1', 'pad-2']);
+  expect(go.mock.calls[0]![0]).toBeInstanceOf(MatchScreen);
 });

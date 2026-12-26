@@ -1,10 +1,10 @@
 import type { Pad } from '../input/gamepad';
 import type { MenuAction } from '../input/menu-action';
+import { drawArenaPreview } from '../render/arena-preview';
 import { drawCycle } from '../render/cycle';
-import { drawEdge, paintFloor } from '../render/floor';
 import { drawText, fitText } from '../render/lettering';
 import { PLAYERS } from '../render/palette';
-import type { ArenaDef } from '../sim/arena';
+import type { ArenaDef, RiderCount } from '../sim/arena';
 import { ARENAS } from '../sim/arenas';
 import { SIM } from '../sim/config';
 import { MatchScreen } from './match-screen';
@@ -17,16 +17,6 @@ import { TitleScreen } from './title-screen';
 /** The next item in a list, going round at either end. */
 const step = <T>(list: readonly T[], now: T, by: number): T =>
   list[(list.indexOf(now) + by + list.length) % list.length]!;
-
-const previews = new Map<ArenaDef, HTMLCanvasElement>();
-function preview(arena: ArenaDef): HTMLCanvasElement {
-  const known = previews.get(arena);
-  if (known) return known;
-  const picture = paintFloor(arena, 0.5);
-  drawEdge(picture.getContext('2d')!, arena);
-  previews.set(arena, picture);
-  return picture;
-}
 
 /** Who rides and where. Everything here is remembered for next time. */
 export class SetupScreen extends MenuScreen {
@@ -49,7 +39,11 @@ export class SetupScreen extends MenuScreen {
     const rival = this.picks.findIndex((p) => p.startsWith('rival'));
     const slot = rival < 0 ? this.picks.length : rival;
     if (slot >= PLAYERS.length) return;
-    if (rival < 0) settings.set({ riders: slot + 1 });
+    if (rival < 0) {
+      settings.set({ riders: slot + 1 });
+      // Stay on the same row, which has moved down to make room.
+      if (this.menu.selected > slot) this.menu.selected++;
+    }
     this.pick(slot, padId(pad));
   }
 
@@ -110,6 +104,7 @@ export class SetupScreen extends MenuScreen {
       {
         label: 'Arena',
         height: 196,
+        hint: arena.blurb,
         draw: (ctx, box, ink) => {
           const w = box.w * 0.36 - 40;
           const size = fitText(arena.name, 24, w);
@@ -123,7 +118,8 @@ export class SetupScreen extends MenuScreen {
           ctx.beginPath();
           ctx.roundRect(box.x + (box.w - w) / 2, box.y + 10, w, h, 8);
           ctx.clip();
-          ctx.drawImage(preview(arena), box.x + (box.w - w) / 2, box.y + 10, w, h);
+          const x = box.x + (box.w - w) / 2;
+          drawArenaPreview(ctx, arena, x, box.y + 10, w, picks.length as RiderCount);
           ctx.restore();
         },
         change: (by) => settings.set({ arena: step(ARENAS, arena, by).id }),

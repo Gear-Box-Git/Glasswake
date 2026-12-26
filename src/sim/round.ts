@@ -1,4 +1,4 @@
-import { Arena, type ArenaDef } from './arena';
+import { Arena, type ArenaDef, type RiderCount } from './arena';
 import { SIM } from './config';
 import { clamp, segmentDistance, wrapAngle } from './geometry';
 import { type CrashCause, type GameEvent, NO_INPUT, type RiderInput } from './types';
@@ -55,9 +55,10 @@ export class Round {
   /** `spawnOrder[i]` is the starting place of rider `i`. */
   constructor(arena: ArenaDef, riderCount: number, spawnOrder?: readonly number[]) {
     if (riderCount < 2 || riderCount > 4) throw new Error(`A round needs 2 to 4 riders`);
+    const spawns = arena.spawns[riderCount as RiderCount];
     this.arena = new Arena(arena);
     this.riders = Array.from({ length: riderCount }, (_, id) => {
-      const { x, y, heading } = arena.spawns[spawnOrder?.[id] ?? id]!;
+      const { x, y, heading } = spawns[spawnOrder?.[id] ?? id]!;
       return {
         id,
         alive: true,

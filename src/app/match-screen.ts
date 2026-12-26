@@ -37,7 +37,7 @@ const LAST_LOOK = 1.6;
  */
 const SETTLE = 0.8;
 const SQUEEZE = 0.2;
-/** Length of one count before riding on. */
+/** Seconds between the numbers when counting down to riding. */
 const COUNT = 0.8;
 const MENU_WIDTH = 520;
 
@@ -326,7 +326,7 @@ export class MatchScreen implements Screen {
   /** A line beside the clock, clear of the arena. */
   private drawNote(): void {
     let text = '';
-    if (this.readyIn > 0) text = `Riding on in ${Math.ceil(this.readyIn / COUNT)}`;
+    if (this.readyIn > 0) this.count('Riding on', this.readyIn);
     else if (this.hurry) text = 'Speeding up';
     else if (this.onlyRivals)
       text = this.padPlayers.some((p) => p)
@@ -345,8 +345,8 @@ export class MatchScreen implements Screen {
     const { match } = this;
     if (match.phase === 'riding') return;
     if (match.phase === 'countdown') {
-      const count = Math.ceil((match.timer / SIM.match.countdown) * 3);
-      this.message(String(count), `ROUND ${match.roundNumber}`);
+      if (this.readyIn > 0) return;
+      this.count(`Round ${match.roundNumber}`, match.timer);
       return;
     }
     const { winner } = match.round;
@@ -356,6 +356,14 @@ export class MatchScreen implements Screen {
       this.message(`${name} WINS THE MATCH`, `FIRST TO ${match.target}`, colour, 110);
     else if (winner === null) this.message('DRAW', 'NOBODY SCORES', COLOURS.text, 110);
     else this.message(`${name} WINS THE ROUND`, `FIRST TO ${match.target}`, colour, 110);
+  }
+
+  /** Counts down above the arena, so nothing covers the riders or the walls between them. */
+  private count(what: string, seconds: number): void {
+    const { ctx } = this.app.stage;
+    const text = `${what} in ${Math.ceil(seconds / COUNT)}`;
+    drawPanel(ctx, 40, 10, textWidth(text, 28) + 48, 56);
+    drawText(ctx, text, 64, 24, { size: 28, colour: COLOURS.text });
   }
 
   /** Results sit near the top, so the crash that decided the round stays in view. */

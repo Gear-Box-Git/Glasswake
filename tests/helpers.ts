@@ -3,10 +3,13 @@ import { SIM } from '../src/sim/config';
 import type { Round } from '../src/sim/round';
 import { type GameEvent, NO_INPUT, type RiderInput } from '../src/sim/types';
 
+const places = [1000, 2000, 3000, 4000].map((y) => ({ x: 1000, y, heading: 0 }));
+
 /** A big empty square. Riders sit far apart and ride right unless a test moves them. */
 export const field: ArenaDef = {
   id: 'field',
   name: 'Field',
+  blurb: '',
   edge: [
     { x: 0, y: 0 },
     { x: 6000, y: 0 },
@@ -14,7 +17,7 @@ export const field: ArenaDef = {
     { x: 0, y: 6000 },
   ],
   blocks: [],
-  spawns: [1000, 2000, 3000, 4000].map((y) => ({ x: 1000, y, heading: 0 })),
+  spawns: { 2: places.slice(0, 2), 3: places.slice(0, 3), 4: places },
 };
 
 export const press = (over: Partial<RiderInput>): RiderInput => ({ ...NO_INPUT, ...over });

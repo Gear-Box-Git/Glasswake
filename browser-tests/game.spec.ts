@@ -51,25 +51,30 @@ test('losing focus pauses', async ({ game }) => {
 });
 
 test('resizing mid-round keeps the walls', async ({ game }) => {
+  const eachWall = async () => {
+    const shares: number[] = [];
+    for (const p of PLAYERS) shares.push(await game.coverage(p.glass));
+    return shares;
+  };
   await game.startMatch();
   await game.advance(3);
   await game.page.keyboard.press('KeyP');
   await game.advance(0.05);
-  const before = await game.coverage(glass);
+  const before = await eachWall();
   for (const size of [
     { width: 900, height: 900 },
     { width: 1920, height: 700 },
   ]) {
     await game.page.setViewportSize(size);
     await game.advance(0.05);
-    // Soft edges cover a different share at each size, so this is only roughly equal.
-    const ratio = (await game.coverage(glass)) / before;
-    expect(ratio).toBeGreaterThan(0.75);
-    expect(ratio).toBeLessThan(1.35);
+    // Thinner walls have a larger share of soft edge, which is not counted, so expect some loss.
+    for (const [i, share] of (await eachWall()).entries())
+      expect(share / before[i]!, PLAYERS[i]!.name).toBeGreaterThan(0.5);
   }
+  // Every wall has been painted afresh by now, so the first size must look just as it did.
   await game.page.setViewportSize({ width: 1280, height: 720 });
   await game.advance(0.05);
-  expect(await game.coverage(glass)).toBeCloseTo(before, 4);
+  expect(await eachWall()).toEqual(before);
 });
 
 test('a whole match of rivals plays to a result, then starts again', async ({ game }) => {

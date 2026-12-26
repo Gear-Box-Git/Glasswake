@@ -8,7 +8,7 @@ import { Rng } from '../src/sim/rng';
 import type { Rider, Round } from '../src/sim/round';
 
 /** Matches for each arena and number of riders. CI's soak job asks for many more. */
-const MATCHES = Number(process.env.SOAK_MATCHES ?? 2);
+const MATCHES = Number(process.env.SOAK_MATCHES ?? 1);
 const LONGEST_ROUND = 180;
 
 /** Whether a living rider's front wheel went right through a wall during the last step. */

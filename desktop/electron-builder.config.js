@@ -21,7 +21,7 @@ export default {
       { target: 'portable', arch: 'x64' },
       { target: 'zip', arch: 'x64' },
     ],
-    artifactName: 'Glasswake-${version}-windows.${ext}',
+    artifactName: `Glasswake-${version}-windows.\${ext}`,
   },
   // Not released. It lets the packaged game be tried on a Linux machine.
   linux: { target: 'dir', category: 'Game' },

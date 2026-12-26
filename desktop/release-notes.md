@@ -8,4 +8,3 @@ For 64-bit Windows 10 or 11. Pick one. They are the same game.
 Nothing is installed, and the game does not use the internet.
 
 **Windows may say "Windows protected your PC".** It does that for games without a paid signing certificate. Choose **More info**, then **Run anyway**. `SHA256SUMS.txt` lets you check that a download is complete and unchanged.
-

@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-`npm run pack -- --win` on Windows, or `-- --linux` on Linux, writes the packaged game to `release/`. `npm run smoke -- <executable> <folder>` starts it, checks it and saves screenshots.
+`npm run pack -- --win` on Windows, or `-- --linux` on Linux, writes the packaged game to `release/`. `npm run smoke -- <executable> <folder>` starts it, checks it and saves screenshots. On Linux it needs `xdotool` and a window manager.
 
 ## Release
 

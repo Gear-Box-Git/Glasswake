@@ -1,6 +1,6 @@
 // Starts a packaged game and checks that it draws, answers keys and keeps settings.
 // node smoke-test.js <the game's executable> <folder for screenshots>
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -95,6 +95,19 @@ async function start() {
   };
 }
 
+/** Presses a real key. The debugging port's keys never reach the window's own shortcuts. */
+function pressReal({ windows, linux }) {
+  if (process.platform === 'win32') {
+    const script = `$shell = New-Object -ComObject WScript.Shell
+      if (-not $shell.AppActivate('Glasswake')) { throw 'No Glasswake window to bring forward.' }
+      Start-Sleep -Milliseconds 500
+      $shell.SendKeys('${windows}')`;
+    execFileSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'inherit' });
+  } else execFileSync('xdotool', ['key', linux]);
+}
+const F11 = { windows: '{F11}', linux: 'F11' };
+const ALT_ENTER = { windows: '%{ENTER}', linux: 'alt+Return' };
+
 /** How many different colours are on the canvas. An empty one has a single colour. */
 const COLOURS_DRAWN = `new Promise((done) => requestAnimationFrame(() => {
   const canvas = document.querySelector('canvas');
@@ -102,7 +115,13 @@ const COLOURS_DRAWN = `new Promise((done) => requestAnimationFrame(() => {
   small.drawImage(canvas, 0, 0, 320, 180);
   done(new Set(new Uint32Array(small.getImageData(0, 0, 320, 180).data.buffer)).size);
 }))`;
-const FILLS_SCREEN = 'innerWidth === screen.width && innerHeight === screen.height';
+const SIZES = '[innerWidth, innerHeight, screen.width, screen.height]';
+
+async function fillsScreen(game) {
+  const [width, height, screenWidth, screenHeight] = await game.run(SIZES);
+  console.log(`       page ${width} x ${height}, screen ${screenWidth} x ${screenHeight}`);
+  return width === screenWidth && height === screenHeight;
+}
 
 const first = await start();
 await sleep(1000);
@@ -127,9 +146,9 @@ check(
   await first.run('navigator.wakeLock.request("screen").then((l) => l.release()).then(() => true)'),
   'may keep the screen on',
 );
-await first.press('F11', 'F11', 122);
+pressReal(F11);
 await sleep(2000);
-check(await first.run(FILLS_SCREEN), 'F11 fills the screen');
+check(await fillsScreen(first), 'F11 fills the screen');
 await first.shot('4-full-screen');
 await first.run('localStorage.setItem("smoke-test", "kept")');
 await first.close();
@@ -137,10 +156,10 @@ await first.close();
 const second = await start();
 await sleep(2000);
 check((await second.run('localStorage.getItem("smoke-test")')) === 'kept', 'keeps settings');
-check(await second.run(FILLS_SCREEN), 'remembers full screen');
-await second.press('F11', 'F11', 122);
+check(await fillsScreen(second), 'remembers full screen');
+pressReal(ALT_ENTER);
 await sleep(1000);
-check(!(await second.run(FILLS_SCREEN)), 'F11 goes back to a window');
+check(!(await fillsScreen(second)), 'Alt+Enter goes back to a window');
 await second.run('localStorage.removeItem("smoke-test")');
 await second.close();
 

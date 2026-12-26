@@ -63,7 +63,17 @@ export const SIM = {
   /** Late in a round everyone gradually speeds up, so a round always comes to an end. */
   surge: { start: 45, perSecond: 0.01, max: 1.5 },
 
-  match: { target: 3, countdown: 2.4, roundOver: 2.4 },
+  /** How a gamepad stick becomes steering. The middle does nothing and the rim is a full turn. */
+  stick: {
+    deadZone: 0.15,
+    /** Worn sticks do not reach 1, so full steering comes a little earlier. */
+    full: 0.92,
+    /** Above 1, small pushes steer more gently than their share. */
+    curve: 1.4,
+  },
+
+  /** `rejoin` is the count before riding on after a lost controller is back. */
+  match: { target: 3, countdown: 2.4, roundOver: 2.4, rejoin: 2.4 },
 } as const;
 
 /** How one difficulty level of computer rival rides. Times are seconds and distances arena units. */

@@ -115,12 +115,24 @@ const COLOURS_DRAWN = `new Promise((done) => requestAnimationFrame(() => {
   small.drawImage(canvas, 0, 0, 320, 180);
   done(new Set(new Uint32Array(small.getImageData(0, 0, 320, 180).data.buffer)).size);
 }))`;
+const NOTE_KEYS = `window.keysSeen = [];
+  addEventListener('keydown', (e) => window.keysSeen.push((e.altKey ? 'Alt+' : '') + e.key), true);`;
 const SIZES = '[innerWidth, innerHeight, screen.width, screen.height]';
 
-async function fillsScreen(game) {
-  const [width, height, screenWidth, screenHeight] = await game.run(SIZES);
-  console.log(`       page ${width} x ${height}, screen ${screenWidth} x ${screenHeight}`);
-  return width === screenWidth && height === screenHeight;
+/** Waits for the window to fill the screen, or to stop filling it. */
+async function checkFullScreen(game, wanted, what) {
+  let sizes;
+  const settled = async () => {
+    sizes = await game.run(SIZES);
+    return (sizes[0] === sizes[2] && sizes[1] === sizes[3]) === wanted;
+  };
+  const ok = await until(what, 8, settled).catch(() => false);
+  check(ok, what);
+  if (!ok) {
+    console.log(`       page and screen: ${sizes.join(', ')}`);
+    console.log(`       keys the page saw: ${await game.run('window.keysSeen.join(", ")')}`);
+  }
+  await sleep(500); // Let the window finish changing before the next key.
 }
 
 const first = await start();
@@ -135,6 +147,7 @@ check(
   'cannot reach the network',
 );
 const before = await first.shot('1-start');
+await first.run(NOTE_KEYS);
 await first.press('Enter', 'Enter', 13);
 await sleep(4000);
 const after = await first.shot('2-after-enter');
@@ -147,8 +160,15 @@ check(
   'may keep the screen on',
 );
 pressReal(F11);
-await sleep(2000);
-check(await fillsScreen(first), 'F11 fills the screen');
+await checkFullScreen(first, true, 'F11 fills the screen');
+pressReal(F11);
+await checkFullScreen(first, false, 'F11 goes back to a window');
+pressReal(ALT_ENTER);
+await checkFullScreen(first, true, 'Alt+Enter fills the screen');
+pressReal(ALT_ENTER);
+await checkFullScreen(first, false, 'Alt+Enter goes back to a window');
+pressReal(F11);
+await checkFullScreen(first, true, 'F11 fills the screen again');
 await first.shot('4-full-screen');
 await first.run('localStorage.setItem("smoke-test", "kept")');
 await first.close();
@@ -156,10 +176,10 @@ await first.close();
 const second = await start();
 await sleep(2000);
 check((await second.run('localStorage.getItem("smoke-test")')) === 'kept', 'keeps settings');
-check(await fillsScreen(second), 'remembers full screen');
-pressReal(ALT_ENTER);
-await sleep(1000);
-check(!(await fillsScreen(second)), 'Alt+Enter goes back to a window');
+await second.run(NOTE_KEYS);
+await checkFullScreen(second, true, 'remembers full screen');
+pressReal(F11);
+await checkFullScreen(second, false, 'F11 leaves a remembered full screen');
 await second.run('localStorage.removeItem("smoke-test")');
 await second.close();
 

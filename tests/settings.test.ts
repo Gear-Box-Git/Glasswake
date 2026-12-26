@@ -26,6 +26,14 @@ it('remembers changes for the next session', () => {
   expect(next).toEqual({ ...DEFAULTS, music: 0.2, marks: true, riders: 3, picks: ['keys-1'] });
 });
 
+it('stores only what was chosen, so the rest follows its default', () => {
+  const place = storage();
+  new SettingsStore(place).set({ muted: true });
+  expect(new SettingsStore(place, { ...DEFAULTS, reducedMotion: true }).value.reducedMotion).toBe(
+    true,
+  );
+});
+
 it('still works when nothing can be stored or read', () => {
   const forbid = () => {
     throw new Error('no');

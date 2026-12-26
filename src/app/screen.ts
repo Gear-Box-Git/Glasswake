@@ -1,4 +1,5 @@
 import type { Sound } from '../audio/sound';
+import type { Gamepads, Pad } from '../input/gamepad';
 import type { Keyboard } from '../input/keyboard';
 import type { MenuAction } from '../input/menu-action';
 import type { Stage } from '../render/view';
@@ -9,6 +10,7 @@ import type { SettingsStore } from './settings';
 export interface AppContext {
   stage: Stage;
   keyboard: Keyboard;
+  gamepads: Gamepads;
   sound: Sound;
   settings: SettingsStore;
   /** Switch screens. The new one takes over on the next frame. */
@@ -26,8 +28,11 @@ export interface Screen {
    * also count as a menu action.
    */
   key?(code: string): boolean;
-  /** A menu press from any device. Screens ignore the ones they have no use for. */
-  action?(action: MenuAction): void;
+  /**
+   * A menu press from any device. `pad` is the gamepad it came from, if it was one. Held directions
+   * repeat. Screens ignore what they have no use for.
+   */
+  action?(action: MenuAction, pad?: Pad): void;
   /** The mouse moved, or was pressed, at a place in menu units (see `Stage.beginMenu`). */
   pointer?(x: number, y: number, press: boolean): void;
   /** The window lost focus. */

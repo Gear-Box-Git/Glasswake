@@ -1,3 +1,4 @@
+import type { Pad } from '../input/gamepad';
 import { keyName } from '../input/key-names';
 import { KEY_LAYOUTS } from '../input/keyboard';
 import type { MenuAction } from '../input/menu-action';
@@ -76,10 +77,10 @@ export class KeysScreen extends MenuScreen {
     return true;
   }
 
-  override action(action: MenuAction): void {
-    // Only a gamepad gets here while a key is awaited. Any press of it cancels.
-    if (this.waiting) this.waiting = null;
-    else super.action(action);
+  override action(action: MenuAction, pad?: Pad): void {
+    if (!this.waiting) super.action(action);
+    // A held key can still repeat here. Only a gamepad press, which can never be bound, cancels.
+    else if (pad) this.waiting = null;
   }
 
   override pointer(x: number, y: number, press: boolean): void {

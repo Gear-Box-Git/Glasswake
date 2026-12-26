@@ -101,25 +101,28 @@ const KEY = 'glasswake';
 /** The current settings. Every change is saved at once and passed to whoever listens. */
 export class SettingsStore {
   value: Settings;
+  /** Only what the player has chosen is stored, so everything else follows its default. */
+  private saved: Partial<Settings> = {};
   onChange: (value: Settings) => void = () => {};
 
   constructor(
     private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null,
     defaults: Settings = DEFAULTS,
   ) {
-    let raw: unknown = null;
     try {
-      raw = JSON.parse(storage?.getItem(KEY) ?? 'null');
+      const raw: unknown = JSON.parse(storage?.getItem(KEY) ?? 'null');
+      if (typeof raw === 'object' && raw !== null) this.saved = raw;
     } catch {
       // Unreadable settings are the same as none.
     }
-    this.value = readSettings(raw, defaults);
+    this.value = readSettings(this.saved, defaults);
   }
 
   set(change: Partial<Settings>): void {
     this.value = { ...this.value, ...change };
+    this.saved = { ...this.saved, ...change };
     try {
-      this.storage?.setItem(KEY, JSON.stringify(this.value));
+      this.storage?.setItem(KEY, JSON.stringify(this.saved));
     } catch {
       // Storage can be full or forbidden. The settings still hold until the game closes.
     }

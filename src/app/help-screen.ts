@@ -109,16 +109,10 @@ export class HelpScreen extends MenuScreen {
 
   /** Lay the walls for each picture and return the cycles to draw at their ends. */
   private scenes(field: WallField, at: readonly { x: number; y: number }[]) {
-    const lay = (
-      card: number,
-      id: number,
-      points: readonly (readonly [number, number])[],
-      from = 0,
-      to = 1,
-    ) => {
+    const lay = (card: number, id: number, points: readonly (readonly [number, number])[]) => {
       const { x, y } = at[card]!;
       const path = points.map(([px, py]) => [x + px, y + py] as const);
-      return { id, ...layWall(field, id, path, from, to) };
+      return { id, ...layWall(field, id, path) };
     };
     const ride = lay(0, 0, [
       [30, 120],

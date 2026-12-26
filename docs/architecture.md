@@ -8,14 +8,14 @@ input / ai  -- RiderInput -->  sim  -- state, GameEvent -->  render, audio
 
 The simulation runs in fixed steps of 1/120 s. Each step takes one `RiderInput` per rider and returns the `GameEvent`s that happened. Drawing and sound read the state and listen to the events. They never change it.
 
-| Folder       | Does                                   | Start at                                  |
-| ------------ | -------------------------------------- | ----------------------------------------- |
-| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts`       |
-| `src/ai`     | Computer rivals                        | `controller.ts`                           |
-| `src/input`  | Human players and menu presses         | `keyboard.ts`, `menu-action.ts`           |
-| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`               |
-| `src/audio`  | Sound and music                        | `sound.ts`                                |
-| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`, `menu.ts` |
+| Folder       | Does                                   | Start at                                      |
+| ------------ | -------------------------------------- | --------------------------------------------- |
+| `src/sim`    | Rules, walls, crashes, scoring, arenas | `round.ts`, `match.ts`, `config.ts`           |
+| `src/ai`     | Computer rivals                        | `controller.ts`                               |
+| `src/input`  | Human players and menu presses         | `keyboard.ts`, `gamepad.ts`, `menu-action.ts` |
+| `src/render` | Everything drawn                       | `renderer.ts`, `palette.ts`                   |
+| `src/audio`  | Sound and music                        | `sound.ts`                                    |
+| `src/app`    | Screens and the running match          | `screen.ts`, `match-screen.ts`, `menu.ts`     |
 
 ## Coordinates
 
@@ -29,7 +29,7 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 **Computer rivals.** Implement `Controller.think(round, riderId)`. It runs every step, so do heavy thinking every few steps. Use a seeded `Rng`. `walls.distance`, `walls.touching`, `arena.distance` and `arena.contains` answer questions about space. `BasicBot` is a baseline to beat. Each level is a `Choice` in `src/app/seats.ts`, whose `Seat` makes its own controller. `round.canHit` says whether a wall can crash a rider.
 
-**Controllers.** A gamepad is another `Controller` whose `steer` can be any value from -1 to 1. List it in `allChoices` (`src/app/seats.ts`) with a `Seat`. Buttons are held states; the simulation acts on the press. For menus, call `screen.action` with a `MenuAction`.
+**Gamepads.** `main.ts` polls `Gamepads` once per frame and hands each `MenuAction` to `Screen.action`. A connected gamepad is a `Pad`; `padSeat(pad)` gives it a cycle. A `Pad` ends when it is unplugged, and the seat's `PadPlayer` is what moves on to the next one. `MatchScreen` stops while a player has none. Call `gamepads.hush()` when riding restarts, so a button held in a menu does not pinch. Tests use `tests/fake-gamepad.ts`.
 
 **Arenas.** Add a file to `src/sim/arenas/` and list it in `index.ts`. An arena is an edge polygon, solid blocks and four starting places.
 

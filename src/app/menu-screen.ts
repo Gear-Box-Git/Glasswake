@@ -1,3 +1,4 @@
+import type { Pad } from '../input/gamepad';
 import type { MenuAction } from '../input/menu-action';
 import { drawBackdrop } from '../render/backdrop';
 import { drawText, fitText } from '../render/lettering';
@@ -19,7 +20,8 @@ export abstract class MenuScreen implements Screen {
   /** Leave for the screen before this one. */
   protected back(): void {}
 
-  action(action: MenuAction): void {
+  /** `pad` is unused here, but some screens care who pressed. */
+  action(action: MenuAction, _pad?: Pad): void {
     if (action === 'back') this.back();
     else this.menu.action(action === 'pause' ? 'accept' : action);
   }

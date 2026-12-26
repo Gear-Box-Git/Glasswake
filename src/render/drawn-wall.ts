@@ -5,14 +5,12 @@ type Point = readonly [number, number];
 
 /**
  * Lay wall along a smooth curve through some points, for pictures in menus. Returns where a cycle
- * at its end would be. `from` and `to` pick a part of the curve, so a gap can be left.
+ * at its end would be.
  */
 export function layWall(
   walls: WallField,
   owner: number,
   through: readonly Point[],
-  from = 0,
-  to = 1,
 ): { x: number; y: number; heading: number } {
   const at = (i: number) => through[Math.max(0, Math.min(through.length - 1, i))]!;
   const curve = (t: number): Point => {
@@ -29,14 +27,14 @@ export function layWall(
     return [mix(0), mix(1)];
   };
   const end = through.length - 1;
-  let [ax, ay] = curve(from * end);
-  let s0 = from * 10000;
+  let [ax, ay] = curve(0);
+  let s0 = 0;
   let heading = 0;
-  for (let t = from * end; t < to * end; ) {
-    t = Math.min(to * end, t + 0.002);
+  for (let t = 0; t < end; ) {
+    t = Math.min(end, t + 0.002);
     const [bx, by] = curve(t);
     const length = Math.hypot(bx - ax, by - ay);
-    if (length < SIM.wall.spacing && t < to * end) continue;
+    if (length < SIM.wall.spacing && t < end) continue;
     if (length === 0) break;
     heading = Math.atan2(by - ay, bx - ax);
     walls.add({ owner, ax, ay, bx, by, s0, s1: s0 + length });

@@ -1,13 +1,24 @@
 import { BasicBot } from '../ai/basic-bot';
 import type { Controller } from '../ai/controller';
+import type { Pad } from '../input/gamepad';
 import { layoutName } from '../input/key-names';
-import { type Keyboard, KeyboardController, type KeyLayout } from '../input/keyboard';
+import { KeyboardController } from '../input/keyboard';
+import { PadPlayer } from '../input/pad-player';
+import type { AppContext } from './screen';
 
 /** Who rides one cycle. Any mix of keyboards, gamepads and rivals is a list of these. */
 export interface Seat {
   human: boolean;
+  /** Set when a person rides with a gamepad. */
+  pad?: PadPlayer;
   /** Called at the start of every match. `seed` differs for each seat and match. */
   createController(seed: number): Controller;
+}
+
+/** A person on a gamepad. Keep the seat for a rematch: it remembers a replaced gamepad. */
+export function padSeat(pad: Pad): Seat {
+  const player = new PadPlayer(pad);
+  return { human: true, pad: player, createController: () => player };
 }
 
 /** One thing a rider can be set to in the setup menu. Its `id` is saved between sessions. */
@@ -30,6 +41,7 @@ const RIVALS: readonly Choice[] = [
 const DEFAULT_RIVAL = RIVALS[0]!.id;
 
 const keysId = (set: number) => `keys-${set}`;
+export const padId = (pad: Pad) => `pad-${pad.index}`;
 
 /** Someone alone on the first two sets of keys can use both, whichever hand they prefer. */
 function setsFor(set: number, picks: readonly string[]): number[] {
@@ -39,20 +51,29 @@ function setsFor(set: number, picks: readonly string[]): number[] {
 
 /** Everything a rider could be. `picks` are the riders' current choices. */
 export function allChoices(
-  keyboard: Keyboard,
-  keys: readonly KeyLayout[],
+  app: Pick<AppContext, 'keyboard' | 'gamepads' | 'settings'>,
   picks: readonly string[],
 ): Choice[] {
-  const people = keys.map((_, set): Choice => {
-    const layouts = setsFor(set, picks).map((i) => keys[i]!);
+  const { keyboard, gamepads, settings } = app;
+  const people = settings.value.keys.map((_, set): Choice => {
+    const sets = setsFor(set, picks);
+    const layouts = () => sets.map((i) => settings.value.keys[i]!);
     return {
       id: keysId(set),
-      label: layouts.map(layoutName).join(' or '),
+      label: layouts().map(layoutName).join(' or '),
       device: true,
       seat: { human: true, createController: () => new KeyboardController(keyboard, layouts) },
     };
   });
-  return [...people, ...RIVALS];
+  const pads = gamepads.pads.map((pad): Choice => {
+    return {
+      id: padId(pad),
+      label: `Controller ${pad.index + 1}`,
+      device: true,
+      seat: padSeat(pad),
+    };
+  });
+  return [...people, ...pads, ...RIVALS];
 }
 
 type Option = Pick<Choice, 'id' | 'device'>;

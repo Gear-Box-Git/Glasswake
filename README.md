@@ -24,6 +24,12 @@ Open the address it prints and choose Play. Pick 2 to 4 riders, and for each one
 
 If only one person uses the first two sets, they can use both. Keys can be changed in the settings. Press P or Escape to pause.
 
+With a controller, press the bottom face button while setting up a match to join. Up to four can join, mixed freely with keyboard players.
+
+| Steer               | Pinch                                              | Break                                             | Pause |
+| ------------------- | -------------------------------------------------- | ------------------------------------------------- | ----- |
+| Left stick or d-pad | Left bumper or trigger, bottom or left face button | Right bumper or trigger, right or top face button | Start |
+
 - **Pinch** briefly stops your wall, leaving a gap to ride through.
 - **Glow** beside your own wall makes you faster. A rival's glow slows you down.
 - **Break** charges while you ride close to walls. When it is full, use it to shatter the wall ahead.

@@ -3,6 +3,7 @@ import type { AppContext, Screen } from './app/screen';
 import { DEFAULTS, SettingsStore } from './app/settings';
 import { TitleScreen } from './app/title-screen';
 import { silence } from './audio/sound';
+import { Gamepads } from './input/gamepad';
 import { loadKeyNames } from './input/key-names';
 import { Keyboard } from './input/keyboard';
 import { keyAction } from './input/menu-action';
@@ -23,6 +24,7 @@ let screen: Screen;
 const app: AppContext = {
   stage,
   keyboard: new Keyboard(window),
+  gamepads: new Gamepads(() => navigator.getGamepads?.() ?? [], window),
   sound: silence,
   settings: new SettingsStore(savedPlace(), {
     ...DEFAULTS,
@@ -33,12 +35,25 @@ const app: AppContext = {
   },
 };
 screen = new TitleScreen(app);
+const applySettings = () => {
+  app.gamepads.rumble = app.settings.value.rumble;
+};
+app.settings.onChange = applySettings;
+applySettings();
 void loadKeyNames();
 followFullScreen(app.settings, () => screen.blur?.());
 
+/** Keys a screen kept for itself. They stay out of the menus until they are let go. */
+const kept = new Set<string>();
+window.addEventListener('keyup', (e) => kept.delete(e.code));
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!e.repeat && screen.key?.(e.code)) return;
+  const shortcut = (e.ctrlKey || e.metaKey || e.altKey) && !/^(Control|Meta|Alt)/.test(e.code);
+  if (shortcut) return;
+  if (!e.repeat) {
+    kept.delete(e.code);
+    if (screen.key?.(e.code)) kept.add(e.code);
+  }
+  if (kept.has(e.code)) return;
   const action = keyAction(e.code, e.repeat);
   if (action) screen.action?.(action);
 });
@@ -59,6 +74,7 @@ function frame(now: number): void {
   last = now;
   stage.fit();
   stage.setCursor(!screen.hidePointer);
+  for (const { action, pad } of app.gamepads.poll(now)) screen.action?.(action, pad);
   screen.frame(dt);
   app.sound.update(screen.liveMatch ?? null, dt);
   requestAnimationFrame(frame);

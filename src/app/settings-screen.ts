@@ -4,6 +4,16 @@ import type { MenuItem } from './menu';
 import { MenuScreen } from './menu-screen';
 import type { AppContext, Screen } from './screen';
 
+/** Left is off and right is on, so holding a direction never flickers. Accept switches over. */
+const onOff = (label: string, on: boolean, set: (on: boolean) => void): MenuItem => ({
+  label,
+  value: on ? 'On' : 'Off',
+  choose: () => set(!on),
+  change: (by) => {
+    if (on !== by > 0) set(by > 0);
+  },
+});
+
 /** Opened from the title and from a paused match. `from` is where Back leads. */
 export class SettingsScreen extends MenuScreen {
   protected readonly title = 'Settings';
@@ -17,13 +27,12 @@ export class SettingsScreen extends MenuScreen {
 
   /** Each part of the game adds its switch here once it exists. */
   protected items(): MenuItem[] {
-    const full = isFullScreen();
+    const { settings, gamepads } = this.app;
+    const items = [onOff('Full screen', isFullScreen(), (on) => void setFullScreen(on))];
+    if (gamepads.pads.length > 0)
+      items.push(onOff('Rumble', settings.value.rumble, (rumble) => settings.set({ rumble })));
     return [
-      {
-        label: 'Full screen',
-        value: full ? 'On' : 'Off',
-        change: () => void setFullScreen(!full),
-      },
+      ...items,
       {
         label: 'Change keys',
         choose: () => this.app.go(new KeysScreen(this.app, this)),

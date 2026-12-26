@@ -51,12 +51,14 @@ export class Keyboard {
 export class KeyboardController implements Controller {
   constructor(
     private readonly keyboard: Pick<Keyboard, 'isDown'>,
-    private readonly layouts: readonly KeyLayout[],
+    /** Asked every step, so keys changed during a paused match work at once. */
+    private readonly layouts: () => readonly KeyLayout[],
   ) {}
 
   think(): RiderInput {
+    const layouts = this.layouts();
     const any = (key: 'left' | 'right' | 'pinch' | 'brk') =>
-      this.layouts.some((l) => this.keyboard.isDown(l[key]));
+      layouts.some((l) => this.keyboard.isDown(l[key]));
     return {
       steer: Number(any('right')) - Number(any('left')),
       pinch: any('pinch'),

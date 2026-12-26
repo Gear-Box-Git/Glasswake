@@ -43,7 +43,8 @@ export async function loadKeyNames(): Promise<void> {
 /** A short name for a key, using only characters the lettering has. */
 export function keyName(code: string): string {
   const local = code.startsWith('Numpad') ? undefined : printed.get(code);
-  if (local?.trim() && canDraw(local)) return local.toUpperCase();
+  const letter = local?.toUpperCase().trim();
+  if (letter?.length === 1 && canDraw(letter)) return letter;
   return (
     NAMES[code] ??
     code

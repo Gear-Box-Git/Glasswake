@@ -1,14 +1,17 @@
+import type { Pad } from '../input/gamepad';
+import type { MenuAction } from '../input/menu-action';
 import { drawCycle } from '../render/cycle';
 import { paintFloor } from '../render/floor';
 import { drawText, fitText } from '../render/lettering';
 import { PLAYERS } from '../render/palette';
 import type { ArenaDef } from '../sim/arena';
 import { ARENAS } from '../sim/arenas';
+import { SIM } from '../sim/config';
 import { MatchScreen } from './match-screen';
 import type { Box, MenuItem } from './menu';
 import { MenuScreen } from './menu-screen';
 import type { AppContext } from './screen';
-import { allChoices, freeChoices, repairPicks } from './seats';
+import { allChoices, freeChoices, padId, repairPicks } from './seats';
 import { TitleScreen } from './title-screen';
 
 /** The next item in a list, going round at either end. */
@@ -26,14 +29,41 @@ function preview(arena: ArenaDef): HTMLCanvasElement {
 export class SetupScreen extends MenuScreen {
   protected readonly title = 'Set up a match';
 
-  constructor(app: AppContext) {
+  /** `pad` is the gamepad that opened this screen. */
+  constructor(app: AppContext, pad?: Pad) {
     super(app);
     this.menu.selected = this.items().length - 1;
+    if (!pad || this.picks.includes(padId(pad))) return;
+    // Someone alone picked up a gamepad, so it takes over from their keys.
+    const people = this.picks.filter((p) => !p.startsWith('rival'));
+    if (people.length === 1) this.pick(this.picks.indexOf(people[0]!), padId(pad));
+    else this.join(pad);
+  }
+
+  /** Give the first rival's cycle to a gamepad. False when it has one, or none is left. */
+  private join(pad: Pad): boolean {
+    const { picks } = this;
+    const slot = picks.findIndex((p) => p.startsWith('rival'));
+    if (slot < 0 || picks.includes(padId(pad))) return false;
+    this.pick(slot, padId(pad));
+    return true;
+  }
+
+  override action(action: MenuAction, pad?: Pad): void {
+    if (action === 'accept' && pad && this.join(pad)) return;
+    super.action(action);
   }
 
   private get picks(): string[] {
-    const { picks, riders, keys } = this.app.settings.value;
-    return repairPicks(picks, riders, allChoices(this.app.keyboard, keys, []));
+    const { picks, riders } = this.app.settings.value;
+    return repairPicks(picks, riders, allChoices(this.app, []));
+  }
+
+  /** Riders beyond the current number keep their picks, in case they come back. */
+  private pick(slot: number, id: string): void {
+    const { settings } = this.app;
+    const picks = this.picks.map((p, i) => (i === slot ? id : p));
+    settings.set({ picks: [...picks, ...settings.value.picks.slice(picks.length)] });
   }
 
   private get arena(): ArenaDef {
@@ -41,18 +71,18 @@ export class SetupScreen extends MenuScreen {
   }
 
   protected items(): MenuItem[] {
-    const { settings, keyboard } = this.app;
-    const { riders, keys } = settings.value;
+    const { settings, gamepads } = this.app;
+    const { riders } = settings.value;
     const { picks, arena } = this;
-    const all = allChoices(keyboard, keys, picks);
+    const all = allChoices(this.app, picks);
+    const joinable =
+      gamepads.pads.some((p) => !picks.includes(padId(p))) &&
+      picks.some((p) => p.startsWith('rival'));
     return [
       {
         label: 'Riders',
         value: String(riders),
-        change: (by) => {
-          const count = step([2, 3, 4], riders, by);
-          settings.set({ riders: count, picks: picks.slice(0, count) });
-        },
+        change: (by) => settings.set({ riders: step([2, 3, 4], riders, by) }),
       },
       ...picks.map((pick, i): MenuItem => {
         const choice = all.find((c) => c.id === pick)!;
@@ -60,13 +90,12 @@ export class SetupScreen extends MenuScreen {
           label: PLAYERS[i]!.name,
           value: choice.label,
           hint: choice.seat.human
-            ? 'Keys are left, right, pinch, break'
+            ? choice.seat.pad
+              ? 'Stick steers. Left hand pinches, right hand breaks'
+              : 'Keys are left, right, pinch, break'
             : 'Left or right to give this cycle to someone',
           draw: (ctx, box, ink) => this.rider(ctx, i, box, ink),
-          change: (by) => {
-            const next = step(freeChoices(all, picks, i), choice, by);
-            settings.set({ picks: picks.map((p, j) => (j === i ? next.id : p)) });
-          },
+          change: (by) => this.pick(i, step(freeChoices(all, picks, i), choice, by).id),
         };
       }),
       {
@@ -90,7 +119,13 @@ export class SetupScreen extends MenuScreen {
         },
         change: (by) => settings.set({ arena: step(ARENAS, arena, by).id }),
       },
-      { label: 'Start', hint: 'First to 3 rounds wins the match', choose: () => this.start() },
+      {
+        label: 'Start',
+        hint: joinable
+          ? 'Controllers: press the bottom button to join'
+          : `First to ${SIM.match.target} rounds wins the match`,
+        choose: () => this.start(),
+      },
     ];
   }
 
@@ -103,9 +138,7 @@ export class SetupScreen extends MenuScreen {
 
   private start(): void {
     const { app, picks, arena } = this;
-    // Saved so that a pick swapped for a missing device stays as it was shown.
-    app.settings.set({ picks, arena: arena.id });
-    const all = allChoices(app.keyboard, app.settings.value.keys, picks);
+    const all = allChoices(app, picks);
     const seats = picks.map((p) => all.find((c) => c.id === p)!.seat);
     app.go(new MatchScreen(app, { arena, seats }));
   }

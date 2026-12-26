@@ -106,6 +106,7 @@ export class Rival implements Controller {
   private wander = 0;
   private wanderTo = 0;
   private effort = 0;
+  private pinchFrom = 0;
   private brokeAt = -1;
 
   constructor(
@@ -147,6 +148,7 @@ export class Rival implements Controller {
     this.moodUntil = RIVAL.opening + this.rng.range(0, this.skill.huntRest);
     this.input = NO_INPUT;
     this.brokeAt = -1;
+    this.pinchFrom = this.rng.range(RIVAL.pinchFrom.min, RIVAL.pinchFrom.max);
     this.wander = 0;
     this.wanderTo = 0;
   }
@@ -219,7 +221,7 @@ export class Rival implements Controller {
 
     let pinch = false;
     const canPinch =
-      round.time > RIVAL.opening &&
+      round.time > this.pinchFrom &&
       me.pinchLeft === 0 &&
       me.pinchCooldown === 0 &&
       !this.input.pinch;
@@ -431,8 +433,10 @@ export class Rival implements Controller {
   /** How uncomfortably close a ride would come to other riders, half way and at its end. */
   private crowding(time: number, me: Rider, others: readonly Seen[], { path }: Ride): number {
     const { opening, elbowRoom, huntedRoom, crowding, giveWay } = RIVAL;
-    const early = time < opening;
-    const fan = early ? RIVAL.fan : 0;
+    // Caution fades over the opening. Ending it all at once would leave riders boxed in by it.
+    const early = Math.max(0, 1 - time / opening);
+    const fan = RIVAL.fan * early;
+    const weigh = crowding.later + (crowding.opening - crowding.later) * early;
     let worst = 0;
     for (const { id, now, speed } of others) {
       const room = id === this.target ? elbowRoom * huntedRoom : elbowRoom;
@@ -451,7 +455,7 @@ export class Rival implements Controller {
         }
       }
     }
-    return worst * this.skill.spaceLove * (early ? crowding.opening : crowding.later);
+    return worst * this.skill.spaceLove * weigh;
   }
 
   /** What the floor is worth at the end of a ride that leaves its first `gap` units without wall. */

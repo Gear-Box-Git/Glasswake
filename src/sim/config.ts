@@ -78,8 +78,10 @@ export const SIM = {
 
 /** What every computer rival has in common, whatever its level. */
 export const RIVAL = {
-  /** Nobody hunts or pinches during the opening, so riders spread out first. */
+  /** Nobody hunts during the opening, and riders keep apart, less and less as it goes on. */
   opening: 5,
+  /** The first gap waits for a moment in this range, different for everyone. */
+  pinchFrom: { min: 1, max: 4 },
   /** Everyone pays more attention then: this scales the time between decisions and the wobble. */
   openingSlack: 0.6,
   /** Riders further away than this are left alone, unless only two are left. */
@@ -88,7 +90,7 @@ export const RIVAL = {
   elbowRoom: 260,
   crowding: { opening: 2, later: 0.5 },
   /** How much more it minds someone on its right, whom it gives way to. */
-  giveWay: 1.5,
+  giveWay: 1,
   /** How far to each side it expects others might turn during the opening. */
   fan: 0.6,
   /** The one being hunted still gets this share of it, or hunts would end in head-on crashes. */
@@ -133,7 +135,7 @@ export interface RivalSkill {
   /** How much it wants to ride in its own glow, and to charge Break beside any wall. */
   glowLove: number;
   chargeLove: number;
-  /** How much it wants to take space away from the rider it is hunting. 0 never hunts. */
+  /** How much it wants to take space from the rider it is hunting, whom it also rides closer to. 0 never hunts. */
   aggression: number;
   /** A hunt lasts about this long, then it rests about as long as `huntRest`. */
   huntFor: number;

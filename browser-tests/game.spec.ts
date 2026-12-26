@@ -19,8 +19,6 @@ test('steering changes the ride', async ({ game }) => {
   await game.startMatch(4);
   await game.advance(0.5);
   const straight = await game.picture();
-  await game.page.reload();
-  await game.advance(0.1);
   await game.startMatch(4);
   await game.hold('KeyD', 0.5);
   expect(await game.picture()).not.toBe(straight);
@@ -35,8 +33,10 @@ test('pausing stops the ride and resuming carries on', async ({ game }) => {
   await game.advance(2);
   expect(await game.picture()).toBe(paused);
   await game.page.keyboard.press('KeyP');
+  // The menu is gone, and a short count comes before riding on.
+  await game.advance(0.1);
   const before = await game.coverage(glass);
-  await game.advance(0.5);
+  await game.advance(1.5);
   expect(await game.coverage(glass)).toBeGreaterThan(before);
 });
 
@@ -58,6 +58,8 @@ test('resizing mid-round keeps the walls', async ({ game }) => {
   };
   await game.startMatch();
   await game.advance(3);
+  // Ride on again at once: the count holds everything still, with no menu over the walls.
+  await game.page.keyboard.press('KeyP');
   await game.page.keyboard.press('KeyP');
   await game.advance(0.05);
   const before = await eachWall();

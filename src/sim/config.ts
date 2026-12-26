@@ -72,6 +72,6 @@ export const SIM = {
     curve: 1.4,
   },
 
-  /** `rejoin` is the count before riding on after a lost controller is back. */
-  match: { target: 3, countdown: 2.4, roundOver: 2.4, rejoin: 2.4 },
+  /** `resume` is the count before riding on after a pause, `rejoin` after a lost controller is back. */
+  match: { target: 3, countdown: 2.4, roundOver: 2.4, resume: 0.9, rejoin: 2.4 },
 } as const;

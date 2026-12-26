@@ -50,7 +50,20 @@ export class Game {
 
   /** From the title to the moment four cycles start riding. The one place that knows the menus. */
   async startMatch(people = 1): Promise<void> {
-    await this.page.keyboard.press(`Digit${people}`);
+    const picks = [0, 1, 2, 3].map((i) => (i < people ? `keys-${i}` : 'rival-basic'));
+    // Saved as the last setup, so that the menus only need Play and Start.
+    await this.page.evaluate(
+      (saved) => {
+        localStorage.setItem('glasswake', saved);
+      },
+      JSON.stringify({ riders: 4, picks }),
+    );
+    await this.page.reload();
+    await this.advance(0.1);
+    for (const _ of ['Play', 'Start']) {
+      await this.page.keyboard.press('Enter');
+      await this.advance(0.05);
+    }
     await this.advance(2.5);
   }
 

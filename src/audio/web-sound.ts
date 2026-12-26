@@ -18,6 +18,8 @@ export class WebSound implements Sound {
   private readonly maker = new BankMaker();
   /** When to next try to get sound going, in the page's milliseconds. */
   private nextTry = 0;
+  /** The page was hidden, so the engine does not know what is showing now. */
+  private outOfDate = false;
   volumes: Readonly<Volumes> = DEFAULT_VOLUMES;
 
   constructor() {
@@ -27,6 +29,7 @@ export class WebSound implements Sound {
     document.addEventListener('visibilitychange', () => {
       // Waking is left to `update`, which first tells the engine what is showing now.
       this.nextTry = 0;
+      this.outOfDate = true;
       if (document.hidden) this.wakeOrSleep();
     });
   }
@@ -80,7 +83,9 @@ export class WebSound implements Sound {
     const allowed = this.ctx || navigator.userActivation?.hasBeenActive;
     if (allowed && !this.live && !document.hidden && now >= this.nextTry) {
       this.nextTry = now + RETRY_MS;
-      this.engine?.update(scene);
+      // Only once: a sleeping engine keeps everything it is given until it wakes.
+      if (this.outOfDate) this.engine?.update(scene);
+      this.outOfDate = false;
       this.open();
     } else this.live?.update(scene);
   }

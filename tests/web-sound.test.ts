@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SoundScene } from '../src/audio/sound';
 import { WebSound } from '../src/audio/web-sound';
 import { FakeAudio } from './fake-audio';
 
@@ -8,7 +9,7 @@ function page() {
   const document = Object.assign(new EventTarget(), { hidden: false });
   const navigator = { userActivation: { hasBeenActive: false } };
   const audio = new FakeAudio();
-  const state = { opened: 0, broken: false };
+  const state = { opened: 0, broken: false, stuck: false };
   class FakeContext {
     state = 'suspended';
     constructor() {
@@ -19,7 +20,7 @@ function page() {
       contexts.push(this);
     }
     async resume() {
-      this.state = 'running';
+      if (!state.stuck) this.state = 'running';
     }
     async suspend() {
       this.state = 'suspended';
@@ -34,10 +35,11 @@ function page() {
   vi.spyOn(performance, 'now').mockImplementation(() => clock);
 
   const sound = new WebSound();
+  const scene: SoundScene = { match: null, humans: [], paused: false };
   const frame = () => {
     clock += 20;
-    audio.advance(0.02);
-    sound.update({ match: null, humans: [], paused: false });
+    if (contexts[0]?.state === 'running') audio.advance(0.02);
+    sound.update(scene);
   };
   const frames = (count: number) => {
     for (let i = 0; i < count; i++) frame();
@@ -47,7 +49,7 @@ function page() {
     document.dispatchEvent(new Event('visibilitychange'));
   };
   const loudest = () => Math.max(0, ...[...audio.sources].map((s) => s.loudness()));
-  return { window, navigator, state, contexts, sound, audio, frames, hide, loudest };
+  return { scene, window, navigator, state, contexts, sound, audio, frames, hide, loudest };
 }
 
 describe('sound in the page', () => {
@@ -103,5 +105,37 @@ describe('sound in the page', () => {
     p.hide(false);
     p.frames(1);
     expect(p.contexts[0]!.state).toBe('running');
+  });
+
+  it('learns that the game is paused before it wakes', () => {
+    p.window.dispatchEvent(new Event('keydown'));
+    p.frames(60);
+    p.hide(true);
+    p.scene.paused = true;
+    p.hide(false);
+    const { audio, contexts } = p;
+    let loudAtWaking = -1;
+    const wake = contexts[0]!.resume.bind(contexts[0]);
+    contexts[0]!.resume = () => {
+      loudAtWaking = Math.max(0, ...[...audio.sources].map((s) => s.loudness()));
+      return wake();
+    };
+    p.frames(1);
+    expect(loudAtWaking).toBe(0);
+  });
+
+  it('does not pile up sounds while it cannot wake', () => {
+    p.window.dispatchEvent(new Event('keydown'));
+    p.frames(60);
+    p.state.stuck = true;
+    p.hide(true);
+    p.hide(false);
+    p.frames(1);
+    const waiting = p.audio.sources.size;
+    for (let i = 0; i < 20; i++) {
+      p.scene.paused = !p.scene.paused;
+      p.frames(60);
+    }
+    expect(p.audio.sources.size).toBe(waiting);
   });
 });

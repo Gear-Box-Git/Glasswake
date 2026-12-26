@@ -60,6 +60,10 @@ const lines = new Map(
 /** Whether a character can be drawn. Lower case is drawn as capitals. */
 export const hasGlyph = (ch: string): boolean => ch === ' ' || lines.has(ch.toUpperCase());
 
+/** The lines of one character on the 16 x 24 grid. Empty for a space or an unknown character. */
+export const glyphLines = (ch: string): readonly (readonly [number, number][])[] =>
+  lines.get(ch) ?? [];
+
 const ADVANCE = 23;
 
 /** Width of a line of text whose capitals are `size` units tall. */

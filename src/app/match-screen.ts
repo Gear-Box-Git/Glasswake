@@ -5,6 +5,7 @@ import { type PadPlayer, returnPads, rumble } from '../input/pad-player';
 import { drawCycle } from '../render/cycle';
 import { drawPanel } from '../render/hud';
 import { drawText, fitText, textWidth } from '../render/lettering';
+import { DEFAULT_OPTIONS, type RenderOptions } from '../render/options';
 import { COLOURS, PLAYERS } from '../render/palette';
 import { MatchRenderer } from '../render/renderer';
 import { STAGE } from '../render/view';
@@ -44,6 +45,8 @@ export class MatchScreen implements Screen {
   private readonly controllers: Controller[];
   private readonly renderer: MatchRenderer;
   private readonly humans: number[];
+  /** The renderer reads this every frame, so settings changed while paused show at once. */
+  private readonly look: RenderOptions = { ...DEFAULT_OPTIONS };
   private owed = 0;
   private hurry = false;
   /** Seconds until riding on after a pause. */
@@ -76,7 +79,7 @@ export class MatchScreen implements Screen {
     this.humans = seats.flatMap((seat, i) => (seat.human ? [i] : []));
     this.padPlayers = seats.map((seat) => seat.pad);
     this.controllers = seats.map((seat, i) => seat.createController(seed + i));
-    this.renderer = new MatchRenderer(app.stage, this.match, this.humans);
+    this.renderer = new MatchRenderer(app.stage, this.match, this.humans, this.look);
   }
 
   private get over(): boolean {
@@ -220,6 +223,8 @@ export class MatchScreen implements Screen {
       if (this.lastLook <= 0) this.showResults();
     }
 
+    const { marks, reducedMotion } = this.app.settings.value;
+    Object.assign(this.look, { marks, reducedMotion });
     const moving = match.phase === 'riding' && !this.paused;
     this.renderer.draw(moving ? this.owed / SIM.dt : 1, this.paused ? 0 : dt);
     if (this.menu) this.drawMenu(this.menu);
@@ -287,8 +292,10 @@ export class MatchScreen implements Screen {
     const { scores } = this.match;
     scores.forEach((score, i) => {
       const x = middle + (i - (scores.length - 1) / 2) * 130;
-      const { colour } = PLAYERS[i]!;
-      drawCycle(ctx, x - (SIM.rider.length * 1.1) / 2, y, 0, colour, 1.1);
+      drawCycle(ctx, x - (SIM.rider.length * 1.1) / 2, y, 0, i, {
+        size: 1.1,
+        marks: this.look.marks,
+      });
       drawText(ctx, String(score), x, y + 34, { size: 30, colour: COLOURS.text, align: 'centre' });
     });
   }

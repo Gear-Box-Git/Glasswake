@@ -67,6 +67,10 @@ const lines = new Map(
   ]),
 );
 
+/** The lines of one character on the 16 x 24 grid. Empty for a space or an unknown character. */
+export const glyphLines = (ch: string): readonly (readonly [number, number][])[] =>
+  lines.get(ch) ?? [];
+
 const ADVANCE = 23;
 
 /** Whether every character has a drawing. */

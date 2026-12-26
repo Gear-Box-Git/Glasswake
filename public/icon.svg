@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Glasswake</title>
+  <clipPath id="tile"><rect x="6" y="6" width="244" height="244" rx="54"/></clipPath>
+  <rect x="6" y="6" width="244" height="244" rx="54" fill="#2a0f42"/>
+  <path d="M128 -18L254 55V201L128 274L2 201V55Z" stroke="#3d1c5b" stroke-width="5" clip-path="url(#tile)"/>
+  <rect x="11" y="11" width="234" height="234" rx="49" stroke="#fff" stroke-width="10"/>
+  <!-- One wall that curls into a G, in the glass of all four riders. -->
+  <g stroke-linecap="round">
+    <path d="M184.5 77.1A76 76 0 1 0 201.7 146.4" stroke="#12051f" stroke-width="42"/>
+    <path d="M184.5 77.1A76 76 0 0 0 128.0 52.0" stroke="#c3a1ff" stroke-width="28"/>
+    <path d="M128.0 204.0A76 76 0 0 0 201.7 146.4" stroke="#ff3d8b" stroke-width="28"/>
+  </g>
+  <path d="M128.0 52.0A76 76 0 0 0 52.0 129.3" stroke="#3dffb4" stroke-width="28"/>
+  <path d="M52.0 128.0A76 76 0 0 0 129.3 204.0" stroke="#f2ff3d" stroke-width="28"/>
+  <path d="M128.0 69.0L128.0 35.0M69.0 128.0L35.0 128.0M128.0 187.0L128.0 221.0M146.2 71.9L161.3 41.2M86.3 86.3L58.9 65.8M84.2 167.5L55.7 186.5M152.0 181.9L170.2 210.9" stroke="#12051f" stroke-width="6"/>
+  <!-- The cycle that is laying it, seen from above. -->
+  <g transform="translate(202 143) rotate(180) scale(.92)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-8 0H92" stroke="#12051f" stroke-width="42"/>
+    <path d="M44 -34L55 -24L58 0L55 24L44 34" stroke="#12051f" stroke-width="28"/>
+    <path d="M12 -15L30 -20H46L62 -10V10L46 20H30L12 15Z" fill="#12051f" stroke="#12051f" stroke-width="18"/>
+    <rect x="-20" y="-14" width="44" height="28" rx="11" fill="#fff"/>
+    <rect x="66" y="-13" width="40" height="26" rx="11" fill="#fff"/>
+    <path d="M44 -34L55 -24L58 0L55 24L44 34" stroke="#ff3d8b" stroke-width="12"/>
+    <path d="M12 -15L30 -20H46L62 -10V10L46 20H30L12 15Z" fill="#ff3d8b" stroke="#ff3d8b" stroke-width="4"/>
+    <circle cx="35" cy="0" r="10" fill="#fff" stroke="#12051f" stroke-width="7"/>
+  </g>
+</svg>

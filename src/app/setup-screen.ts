@@ -1,7 +1,7 @@
 import type { Pad } from '../input/gamepad';
 import type { MenuAction } from '../input/menu-action';
 import { drawCycle } from '../render/cycle';
-import { paintFloor } from '../render/floor';
+import { drawEdge, paintFloor } from '../render/floor';
 import { drawText, fitText } from '../render/lettering';
 import { PLAYERS } from '../render/palette';
 import type { ArenaDef } from '../sim/arena';
@@ -20,9 +20,12 @@ const step = <T>(list: readonly T[], now: T, by: number): T =>
 
 const previews = new Map<ArenaDef, HTMLCanvasElement>();
 function preview(arena: ArenaDef): HTMLCanvasElement {
-  const known = previews.get(arena) ?? paintFloor(arena, 0.5);
-  previews.set(arena, known);
-  return known;
+  const known = previews.get(arena);
+  if (known) return known;
+  const picture = paintFloor(arena, 0.5);
+  drawEdge(picture.getContext('2d')!, arena);
+  previews.set(arena, picture);
+  return picture;
 }
 
 /** Who rides and where. Everything here is remembered for next time. */
@@ -130,9 +133,10 @@ export class SetupScreen extends MenuScreen {
   }
 
   private rider(ctx: CanvasRenderingContext2D, i: number, box: Box, ink: string): void {
-    const { name, colour } = PLAYERS[i]!;
+    const { name } = PLAYERS[i]!;
+    const { marks } = this.app.settings.value;
     const middle = box.y + box.h / 2;
-    drawCycle(ctx, box.x + 32, middle, 0, colour, 1.1);
+    drawCycle(ctx, box.x + 32, middle, 0, i, { size: 1.1, marks });
     drawText(ctx, name, box.x + 134, middle - 12, { size: 24, colour: ink });
   }
 

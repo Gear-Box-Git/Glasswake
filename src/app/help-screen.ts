@@ -86,14 +86,14 @@ export class HelpScreen extends MenuScreen {
 
     const field = new WallField();
     const cycles = this.scenes(field, at);
-    const walls = new WallLayer(field, Math.min(2, scale));
+    const walls = new WallLayer(field, scale, false, { width, height });
     ctx.save();
     ctx.beginPath();
     for (const { x, y } of at) ctx.rect(x + 12, y + 12, CARD.w - 24, CARD.picture);
     ctx.clip();
     walls.drawGlow(ctx);
     walls.drawWalls(ctx);
-    for (const c of cycles) drawCycle(ctx, c.x, c.y, c.heading, PLAYERS[c.id]!.colour);
+    for (const c of cycles) drawCycle(ctx, c.x, c.y, c.heading, c.id);
     ctx.restore();
 
     CARDS.forEach(({ name, text }, i) => {

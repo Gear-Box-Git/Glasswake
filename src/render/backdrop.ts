@@ -1,8 +1,9 @@
 import { WallField } from '../sim/walls';
 import { drawCycle } from './cycle';
 import { layWall } from './drawn-wall';
-import { plates } from './floor';
-import { COLOURS, PLAYERS } from './palette';
+import { drawPattern } from './floor';
+import { PATTERNS } from './floor-patterns';
+import { COLOURS } from './palette';
 import { createLayer, STAGE, type Stage } from './view';
 import { WallLayer } from './wall-layer';
 
@@ -59,14 +60,14 @@ function paint(width: number, height: number): HTMLCanvasElement {
   ctx.scale(scale, scale);
   ctx.fillStyle = COLOURS.floor;
   ctx.fillRect(0, 0, STAGE.width, STAGE.height);
-  plates(ctx);
+  drawPattern(ctx, PATTERNS.plates());
   const field = new WallField();
   const ends = RIDES.map((ride, i) => layWall(field, i, ride));
   const walls = new WallLayer(field, scale);
   walls.drawGlow(ctx);
   walls.drawWalls(ctx);
   ends.forEach((e, i) => {
-    drawCycle(ctx, e.x, e.y, e.heading, PLAYERS[i]!.colour);
+    drawCycle(ctx, e.x, e.y, e.heading, i);
   });
   return ctx.canvas;
 }

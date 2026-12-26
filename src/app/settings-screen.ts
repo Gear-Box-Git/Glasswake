@@ -28,7 +28,18 @@ export class SettingsScreen extends MenuScreen {
   /** Each part of the game adds its switch here once it exists. */
   protected items(): MenuItem[] {
     const { settings, gamepads } = this.app;
-    const items = [onOff('Full screen', isFullScreen(), (on) => void setFullScreen(on))];
+    const { marks, reducedMotion } = settings.value;
+    const items: MenuItem[] = [
+      {
+        ...onOff('Colour-blind', marks, (on) => settings.set({ marks: on })),
+        hint: 'Puts a different mark on every cycle and wall',
+      },
+      {
+        ...onOff('Reduced motion', reducedMotion, (on) => settings.set({ reducedMotion: on })),
+        hint: 'Crashes and breaks fade in place and nothing flies about',
+      },
+      onOff('Full screen', isFullScreen(), (on) => void setFullScreen(on)),
+    ];
     if (gamepads.pads.length > 0)
       items.push(onOff('Rumble', settings.value.rumble, (rumble) => settings.set({ rumble })));
     return [

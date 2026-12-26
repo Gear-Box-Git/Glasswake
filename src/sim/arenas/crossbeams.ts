@@ -1,11 +1,11 @@
 import type { ArenaDef } from '../arena';
 import { andTurned, facing, mirrored, start } from './shapes';
 
-/** A plus: safe-looking arms that are really dead ends. */
+/** A wide plus: the long side arms are dead ends, so everyone fights for the middle. */
 export const crossbeams: ArenaDef = {
   id: 'crossbeams',
   name: 'Crossbeams',
-  blurb: 'FOUR DEAD ENDS. OWN THE MIDDLE',
+  blurb: 'TWO DEAD ENDS. OWN THE MIDDLE',
   edge: andTurned([
     { x: 40, y: 265 },
     { x: 470, y: 265 },

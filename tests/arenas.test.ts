@@ -6,7 +6,7 @@ import { SIM } from '../src/sim/config';
 import { segmentDistance, type Vec } from '../src/sim/geometry';
 import { Rng } from '../src/sim/rng';
 import { Round } from '../src/sim/round';
-import { ofType, run } from './helpers';
+import { field, ofType, press, run } from './helpers';
 
 const COUNTS: readonly RiderCount[] = [2, 3, 4];
 
@@ -23,6 +23,23 @@ const gapBetween = (p: readonly Vec[], q: readonly Vec[]) =>
       sides(q).map(([c, d]) => segmentDistance(a!.x, a!.y, b!.x, b!.y, c!.x, c!.y, d!.x, d!.y)),
     ),
   );
+
+/** The narrowest lane a cycle can turn round in, found by riding: the front wheel swings wide. */
+const U_TURN = (() => {
+  const touch = SIM.rider.radius + SIM.edgeHalfWidth;
+  const round = new Round(field, 2);
+  const me = round.riders[0]!;
+  const from = me.y - touch;
+  let to = me.y;
+  while (Math.cos(me.heading) > -0.999) {
+    round.step([press({ steer: 1 })]);
+    to = Math.max(to, me.y, me.y + Math.sin(me.heading) * SIM.rider.length);
+  }
+  return to + touch - from;
+})();
+
+/** Arenas whose four starts are two pairs, balanced by measuring instead of by mirroring. */
+const PAIRED = ['offcut'];
 
 describe.each(ARENAS)('$name', (def) => {
   const arena = new Arena(def);
@@ -42,11 +59,9 @@ describe.each(ARENAS)('$name', (def) => {
   });
 
   it('leaves room to turn round beside every block', () => {
-    const uTurn = (2 * SIM.rider.speed) / SIM.rider.turnRate;
-    const room = uTurn + 2 * (SIM.rider.radius + SIM.edgeHalfWidth);
     def.blocks.forEach((b, i) => {
       for (const other of [def.edge, ...def.blocks.slice(i + 1)])
-        expect(gapBetween(b, other)).toBeGreaterThan(room);
+        expect(gapBetween(b, other)).toBeGreaterThan(U_TURN);
     });
   });
 
@@ -74,9 +89,23 @@ describe.each(ARENAS)('$name', (def) => {
     it('gives time to look around before anyone has to steer', () => {
       const round = new Round(def, riders);
       expect(ofType(run(round, 1.5), 'crash')).toEqual([]);
-      // Riding straight on, nobody runs into a rival or a rival's wall for 3 seconds.
-      const crashes = ofType(run(round, 1.5), 'crash');
-      expect(crashes.filter((c) => c.cause.kind !== 'edge')).toEqual([]);
+    });
+
+    it('keeps riders who go straight on apart for 3 seconds', () => {
+      const touch = SIM.rider.radius * 2;
+      const nose = (s: Spawn, t: number) => {
+        const d = SIM.rider.length + SIM.rider.speed * t;
+        return { x: s.x + Math.cos(s.heading) * d, y: s.y + Math.sin(s.heading) * d };
+      };
+      for (let t = 0; t <= 3; t += SIM.dt)
+        for (const a of starts)
+          for (const b of starts) {
+            if (a === b) continue;
+            // From b's start to its front wheel is its wall and then its cycle.
+            const [p, q] = [nose(a, t), nose(b, t)];
+            const gap = segmentDistance(p.x, p.y, p.x, p.y, b.x, b.y, q.x, q.y);
+            expect(gap).toBeGreaterThan(touch);
+          }
     });
 
     // An odd number cannot be matched up this way. `npm run balance` measures those.
@@ -103,6 +132,19 @@ describe.each(ARENAS)('$name', (def) => {
             .some((o) => Math.hypot(o.x - (1600 - p.x), o.y - (890 - p.y)) < 1e-6);
           expect(matched).toBe(true);
         }
+    });
+
+    it.runIf(riders === 4 && !PAIRED.includes(def.id))('mirrors all four starts', () => {
+      const flat = def.edge.concat(...def.blocks);
+      const has = (list: readonly Vec[], x: number, y: number) =>
+        list.some((o) => Math.hypot(o.x - x, o.y - y) < 1e-6);
+      for (const p of flat) expect(has(flat, 1600 - p.x, p.y)).toBe(true);
+      for (const s of starts) {
+        const twin = starts.find((o) => has([o], 1600 - s.x, s.y));
+        expect(twin).toBeDefined();
+        expect(Math.cos(twin!.heading)).toBeCloseTo(-Math.cos(s.heading), 9);
+        expect(Math.sin(twin!.heading)).toBeCloseTo(Math.sin(s.heading), 9);
+      }
     });
   });
 });

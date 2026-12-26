@@ -16,8 +16,8 @@ export const hourglass: ArenaDef = {
   ]),
   blocks: [],
   spawns: {
-    2: facing(start(-690, -200, 0)),
-    3: [start(-690, -140, 0), start(-690, 140, 0), start(690, 0, 180)],
+    2: facing(start(-690, -60, 0)),
+    3: [start(-690, -220, 0), start(-690, 220, 0), start(690, -60, 180)],
     4: mirrored(start(-690, -200, 0)),
   },
 };

@@ -62,6 +62,8 @@ function measure(def: ArenaDef, riders: RiderCount, rounds: number): string {
 }
 
 const [rounds = '300', only] = process.argv.slice(2);
+if (!(Number(rounds) >= 1) || (only && !ARENAS.some((a) => a.id === only)))
+  throw new Error(`Use: npm run balance -- [rounds] [${ARENAS.map((a) => a.id).join(' | ')}]`);
 for (const def of ARENAS)
   if (!only || def.id === only)
     for (const riders of [2, 3, 4] as const) console.log(measure(def, riders, Number(rounds)));

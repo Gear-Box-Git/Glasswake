@@ -39,7 +39,7 @@ export const SIM = {
 
   glow: {
     /** How far a wall's glow reaches, from the middle of the wall. The drawn glow matches it. */
-    radius: 56,
+    radius: 64,
     /** Glow is at full strength inside this share of the radius, then fades out. */
     core: 0.6,
     ownBoost: 0.45,
@@ -50,7 +50,7 @@ export const SIM = {
 
   break: {
     /** Seconds of riding right beside a wall to fill the meter. */
-    fillTime: 3,
+    fillTime: 1.5,
     /** A wall must lie across your path within this distance of the front wheel. */
     reach: 150,
     /** The cleared lane runs on past `reach`, so a wall met at a shallow angle is fully cut. */
@@ -72,6 +72,6 @@ export const SIM = {
     curve: 1.4,
   },
 
-  /** `rejoin` is the count before riding on after a lost controller is back. */
-  match: { target: 3, countdown: 2.4, roundOver: 2.4, rejoin: 2.4 },
+  /** `resume` is the count before riding on after a pause, `rejoin` after a lost controller is back. */
+  match: { target: 3, countdown: 2.4, roundOver: 2.4, resume: 0.9, rejoin: 2.4 },
 } as const;

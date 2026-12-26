@@ -1,26 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, Menu, session } from 'electron';
 
 // electron-builder puts the built page beside this file. From source it is one folder up.
 const page = join(import.meta.dirname, app.isPackaged ? 'dist' : '../dist', 'index.html');
-const windowFile = () => join(app.getPath('userData'), 'window.json');
-
-function wasFullScreen() {
-  try {
-    return JSON.parse(readFileSync(windowFile(), 'utf8')).fullScreen === true;
-  } catch {
-    return false; // The first start, or a damaged file.
-  }
-}
-
-function rememberFullScreen(fullScreen) {
-  try {
-    writeFileSync(windowFile(), JSON.stringify({ fullScreen }));
-  } catch {
-    // A full or read-only disk should not stop the game.
-  }
-}
 
 function lockDown() {
   // Otherwise Chromium downloads dictionaries, whatever a window's own setting says.
@@ -30,8 +12,9 @@ function lockDown() {
   session.defaultSession.webRequest.onBeforeRequest(({ url }, done) => {
     done({ cancel: !/^(file|data|blob|devtools):/.test(url) });
   });
-  // Keeping the screen on is the one permission the game asks for.
-  const allowed = (permission) => permission === 'screen-wake-lock';
+  // Keep the screen on, fill it, and let Escape pause instead of leaving full screen.
+  const needed = new Set(['screen-wake-lock', 'fullscreen', 'keyboardLock']);
+  const allowed = (permission) => needed.has(permission);
   session.defaultSession.setPermissionRequestHandler((_page, permission, done) => {
     done(allowed(permission));
   });
@@ -45,7 +28,6 @@ function openWindow() {
     minWidth: 640,
     minHeight: 360,
     useContentSize: true,
-    fullscreen: wasFullScreen(),
     backgroundColor: '#170726',
     title: 'Glasswake',
     webPreferences: {
@@ -55,13 +37,10 @@ function openWindow() {
       spellcheck: false,
     },
   });
-  win.on('enter-full-screen', () => rememberFullScreen(true));
-  win.on('leave-full-screen', () => rememberFullScreen(false));
   const { webContents } = win;
-  webContents.on('before-input-event', (event, { type, key, alt, isAutoRepeat }) => {
-    if (type !== 'keyDown' || !(key === 'F11' || (alt && key === 'Enter'))) return;
-    event.preventDefault();
-    if (!isAutoRepeat) win.setFullScreen(!win.isFullScreen());
+  // Counts as a press, so the game may fill the screen at once if it did last time.
+  webContents.once('did-finish-load', () => {
+    webContents.executeJavaScript("window.dispatchEvent(new Event('desktop-ready'))", true);
   });
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   webContents.on('will-navigate', (event) => event.preventDefault());

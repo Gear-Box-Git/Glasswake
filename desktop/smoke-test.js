@@ -95,18 +95,25 @@ async function start() {
   };
 }
 
-/** Presses a real key. The debugging port's keys never reach the window's own shortcuts. */
+/** Presses real keys, down in order and up in reverse, each held for a moment as a person would. */
 function pressReal({ windows, linux }) {
   if (process.platform === 'win32') {
     const script = `$shell = New-Object -ComObject WScript.Shell
       if (-not $shell.AppActivate('Glasswake')) { throw 'No Glasswake window to bring forward.' }
       Start-Sleep -Milliseconds 500
-      $shell.SendKeys('${windows}')`;
+      $keys = Add-Type -Name Keys -Namespace Smoke -PassThru -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra); [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint key, uint type);'
+      ${[...windows.map((key) => [key, 0]), ...windows.toReversed().map((key) => [key, 2])]
+        .map(
+          ([key, up]) =>
+            `$keys::keybd_event(${key}, $keys::MapVirtualKey(${key}, 0), ${up}, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80`,
+        )
+        .join('\n')}`;
     execFileSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'inherit' });
   } else execFileSync('xdotool', ['key', linux]);
 }
-const F11 = { windows: '{F11}', linux: 'F11' };
-const ALT_ENTER = { windows: '%{ENTER}', linux: 'alt+Return' };
+const F11 = { windows: [0x7a], linux: 'F11' };
+const ALT_ENTER = { windows: [0x12, 0x0d], linux: 'alt+Return' };
+const ESCAPE = { windows: [0x1b], linux: 'Escape' };
 
 /** How many different colours are on the canvas. An empty one has a single colour. */
 const COLOURS_DRAWN = `new Promise((done) => requestAnimationFrame(() => {
@@ -148,12 +155,15 @@ check(
 );
 const before = await first.shot('1-start');
 await first.run(NOTE_KEYS);
-await first.press('Enter', 'Enter', 13);
+await first.press('Enter', 'Enter', 13); // Play
+await sleep(1000);
+const setup = await first.shot('2-setup');
+check(before !== setup, 'answers the Enter key');
+await first.press('Enter', 'Enter', 13); // Start
 await sleep(4000);
-const after = await first.shot('2-after-enter');
-check(before !== after, 'answers the Enter key');
+const after = await first.shot('3-match');
 await sleep(500);
-check(after !== (await first.shot('3-riding')), 'the match is moving');
+check(after !== (await first.shot('4-riding')), 'the match is moving');
 check((await first.run(COLOURS_DRAWN)) > 20, 'still draws after that');
 check(
   await first.run('navigator.wakeLock.request("screen").then((l) => l.release()).then(() => true)'),
@@ -169,7 +179,10 @@ pressReal(ALT_ENTER);
 await checkFullScreen(first, false, 'Alt+Enter goes back to a window');
 pressReal(F11);
 await checkFullScreen(first, true, 'F11 fills the screen again');
-await first.shot('4-full-screen');
+pressReal(ESCAPE);
+await sleep(1000);
+await checkFullScreen(first, true, 'Escape stays in full screen');
+await first.shot('5-full-screen');
 await first.run('localStorage.setItem("smoke-test", "kept")');
 await first.close();
 

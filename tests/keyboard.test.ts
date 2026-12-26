@@ -4,7 +4,7 @@ import { KEY_LAYOUTS, Keyboard, KeyboardController } from '../src/input/keyboard
 function setup() {
   const target = new EventTarget();
   const keyboard = new Keyboard(target as unknown as Window);
-  const player = new KeyboardController(keyboard, [KEY_LAYOUTS[0]!]);
+  const player = new KeyboardController(keyboard, () => [KEY_LAYOUTS[0]!]);
   const send = (type: string, code = '') =>
     target.dispatchEvent(Object.assign(new Event(type), { code, repeat: false }));
   return { keyboard, player, send };

@@ -1,6 +1,6 @@
 {
   "name": "glasswake",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A flat, top-down light cycle arena for 2 to 4 players.",
   "type": "module",

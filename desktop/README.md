@@ -1,6 +1,6 @@
 # The Windows game
 
-`main.js` is an Electron window around the page that `npm run build` writes to `dist/`. The game itself knows nothing about it.
+`main.js` is an Electron window around the page that `npm run build` writes to `dist/`. The game runs the same without it.
 
 ## Try it
 

@@ -79,6 +79,7 @@ jobs:
           early=()
           if [[ "$version" == *-* ]]; then early=(--prerelease); fi
           sed "s/VERSION/$version/g" desktop/release-notes.md > notes.md
+          echo >> notes.md
           tail -n +2 docs/how-to-play.md | sed '1i ## How to play' >> notes.md
           # The tag may have been made by publishing a release on the website. Then fill that one in.
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then

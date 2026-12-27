@@ -2,7 +2,9 @@
 
 Your cycle never stops, and it leaves a solid wall of stained glass behind it. Hit a wall, the arena edge or another cycle and you are out. The last one riding wins the round. The first to 3 rounds wins the match.
 
-Choose Play. Pick 2 to 4 riders, and for each one a set of keys or a computer rival.
+Choose Play, then Start for a quick match: you against three easy computer rivals.
+
+To change it first, pick 2 to 4 riders, and for each one a set of keys, a controller or a rival. Apprentice is the easiest rival, then Glazier, then Master. There are seven arenas.
 
 |       | Left       | Right       | Pinch    | Break      |
 | ----- | ---------- | ----------- | -------- | ---------- |
@@ -23,4 +25,6 @@ With a controller, press the bottom face button while setting up a match to join
 - Glow beside your own wall makes you faster. A rival's glow slows you down.
 - Break charges while you ride close to walls. When it is full, use it to shatter the wall ahead.
 
-Press F11 or Alt+Enter for full screen.
+After 45 seconds everyone slowly speeds up.
+
+Press F11 or Alt+Enter for full screen. The settings have volumes, new keys, reduced motion, and a colour-blind option that puts a different mark on every cycle and wall.

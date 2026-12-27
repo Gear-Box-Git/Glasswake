@@ -8,3 +8,14 @@ For 64-bit Windows 10 or 11. Pick one. They are the same game.
 Nothing is installed, and the game does not use the internet.
 
 **Windows may say "Windows protected your PC".** It does that for games without a paid signing certificate. Choose **More info**, then **Run anyway**. `SHA256SUMS.txt` lets you check that a download is complete and unchanged.
+
+## Not tried yet
+
+Every release is started and played into a match by a test on Windows. Nobody has yet tried these by hand:
+
+- Several people sharing one keyboard. Some keyboards miss a key when many are held at once, and controllers avoid that.
+- Real controllers. They were tested with simulated ones.
+- The sound, by ear.
+- Smoothness on a real graphics card.
+
+If something is wrong, please [open an issue](https://github.com/Gear-Box-Git/Glasswake/issues).

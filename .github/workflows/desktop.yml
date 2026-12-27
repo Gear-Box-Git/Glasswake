@@ -1,5 +1,6 @@
 name: Desktop
-# Builds the Windows game and starts it. A version tag such as v1.2.0 also releases it.
+# Builds the Windows game and starts it. A push to main also releases it when the version in
+# package.json has no tag yet. So does a new version tag, such as v1.2.0.
 on:
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop.yml", "vite.config.ts", "package-lock.json"]
@@ -10,11 +11,13 @@ permissions:
   contents: read
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
+    outputs:
+      release: ${{ steps.version.outputs.release }}
     defaults:
       run:
         shell: bash
@@ -25,8 +28,19 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: "**/package-lock.json"
-      - if: github.ref_type == 'tag'
-        run: echo "GLASSWAKE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Decide whether this is a release
+        id: version
+        if: github.event_name == 'push'
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$(node -p 'require("./package.json").version')"
+            released=$(git ls-remote origin "refs/tags/$tag")
+            if [[ -n "$released" ]]; then exit 0; fi
+          fi
+          echo "GLASSWAKE_VERSION=${tag#v}" >> "$GITHUB_ENV"
+          echo "release=$tag" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm run lint && npm run typecheck && npm test && npm run build
       - run: npm ci
@@ -59,7 +73,7 @@ jobs:
             release/Glasswake-*-windows.zip
             release/SHA256SUMS.txt
   release:
-    if: github.ref_type == 'tag'
+    if: needs.windows.outputs.release != ''
     needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -74,19 +88,19 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.windows.outputs.release }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           early=()
           if [[ "$version" == *-* ]]; then early=(--prerelease); fi
           sed "s/VERSION/$version/g" desktop/release-notes.md > notes.md
           echo >> notes.md
           tail -n +2 docs/how-to-play.md | sed '1i ## How to play' >> notes.md
-          # The tag may have been made by publishing a release on the website. Then fill that one in.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" "${early[@]}" \
-              --title "Glasswake $version" --notes-file notes.md
-            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          # A tag may have been made by publishing a release on the website. Then fill that one in.
+          if [[ "$GITHUB_REF_TYPE" == tag ]] && gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" "${early[@]}" --title "Glasswake $version" --notes-file notes.md
+            gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release/* --verify-tag "${early[@]}" \
+            gh release create "$TAG" release/* --target "$GITHUB_SHA" "${early[@]}" \
               --title "Glasswake $version" --notes-file notes.md
           fi

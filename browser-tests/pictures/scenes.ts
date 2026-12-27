@@ -1,7 +1,9 @@
 import { BasicBot } from '../../src/ai/basic-bot';
+import { DEFAULT_OPTIONS } from '../../src/render/options';
 import { COLOURS, PLAYERS } from '../../src/render/palette';
 import { MatchRenderer } from '../../src/render/renderer';
 import { Stage } from '../../src/render/view';
+import type { ArenaDef } from '../../src/sim/arena';
 import { ARENAS } from '../../src/sim/arenas';
 import { SIM } from '../../src/sim/config';
 import { Match } from '../../src/sim/match';
@@ -14,6 +16,9 @@ const code = (hex: string) => Number.parseInt(hex.slice(1), 16);
 const colours = PLAYERS.map((p) => p.glass.map(code));
 const OUTLINE = code(COLOURS.outline);
 
+/** Read by every renderer here, so a scene can switch the colour-blind marks on. */
+const look = { ...DEFAULT_OPTIONS };
+
 let match: Match;
 let renderer: MatchRenderer;
 
@@ -21,12 +26,18 @@ let renderer: MatchRenderer;
 const nearRider = (x: number, y: number) =>
   match.round.riders.some((r) => r.alive && Math.hypot(r.x - x, r.y - y) < SIM.rider.length + 60);
 
-/** Whether any pixel around a point is exactly one of these colours. */
-function shows(image: ImageData, wanted: readonly number[], x: number, y: number): boolean {
+/** Whether any pixel within `reach` pixels of a point is exactly one of these colours. */
+function shows(
+  image: ImageData,
+  wanted: readonly number[],
+  x: number,
+  y: number,
+  reach = 2,
+): boolean {
   const px = Math.round(x * stage.scale);
   const py = Math.round(y * stage.scale);
-  for (let dy = -2; dy <= 2; dy++)
-    for (let dx = -2; dx <= 2; dx++) {
+  for (let dy = -reach; dy <= reach; dy++)
+    for (let dx = -reach; dx <= reach; dx++) {
       const i = ((py + dy) * image.width + px + dx) * 4;
       const [r, g, b] = [image.data[i]!, image.data[i + 1]!, image.data[i + 2]!];
       if (wanted.includes((r << 16) | (g << 8) | b)) return true;
@@ -37,15 +48,19 @@ function shows(image: ImageData, wanted: readonly number[], x: number, y: number
 const middle = (s: WallSegment) => [(s.ax + s.bx) / 2, (s.ay + s.by) / 2] as const;
 
 /** A match that has just started riding. */
-function begin(seed: number, riders: number): Match {
-  const m = new Match({ arena: ARENAS[0]!, riders, seed });
+function begin(seed: number, riders: number, arena = ARENAS[0]!): Match {
+  const m = new Match({ arena, riders, seed });
   while (m.phase === 'countdown') m.step([]);
   return m;
 }
 
 /** Four rivals ride one round with their meters kept full, pressing Break twice a second. */
-function breakingRound(seed: number, eachStep: (m: Match, events: GameEvent[]) => void): void {
-  const m = begin(seed, 4);
+function breakingRound(
+  seed: number,
+  arena: ArenaDef,
+  eachStep: (m: Match, events: GameEvent[]) => void,
+): void {
+  const m = begin(seed, 4, arena);
   const bots = m.round.riders.map((r) => new BasicBot(seed * 10 + r.id));
   for (let i = 0; m.phase === 'riding'; i++) {
     for (const r of m.round.riders) r.charge = 1;
@@ -54,37 +69,42 @@ function breakingRound(seed: number, eachStep: (m: Match, events: GameEvent[]) =
   }
 }
 
-/** The first seed from `from` that gives a long round with several Breaks. */
-function crowdedSeed(from: number): number {
-  for (let seed = from; seed < from + 200; seed++) {
+/** The seed that gives the longest round with several Breaks, out of a handful. */
+function crowdedSeed(arena: ArenaDef): number {
+  let best = 0;
+  let longest = 0;
+  for (let seed = 1; seed <= 30; seed++) {
     let breaks = 0;
     let time = 0;
-    breakingRound(seed, (m, events) => {
+    breakingRound(seed, arena, (m, events) => {
       time = m.round.time;
       if (events.some((e) => e.type === 'break')) breaks++;
     });
-    if (time > 14 && breaks >= 3) return seed;
+    if (breaks >= 3 && time > longest) [best, longest] = [seed, time];
   }
-  throw new Error('No crowded round found');
+  if (longest < 8) throw new Error(`No crowded round found on ${arena.name}`);
+  return best;
 }
 
 const scenes = {
-  start(seed: number, riders: number): void {
-    match = begin(seed, riders);
+  start(seed: number, riders: number, arena = ARENAS[0]!): void {
+    match = begin(seed, riders, arena);
     stage.fit();
-    renderer = new MatchRenderer(stage, match, []);
+    renderer = new MatchRenderer(stage, match, [], look);
     renderer.draw(1, 0);
   },
 
   /** Draw a long round with several Breaks as it is ridden. */
-  crowded(from: number): void {
-    const seed = crowdedSeed(from);
-    scenes.start(seed, 4);
+  crowded(arenaId: string, marks = false): void {
+    const arena = ARENAS.find((a) => a.id === arenaId)!;
+    const seed = crowdedSeed(arena);
+    look.marks = marks;
+    scenes.start(seed, 4, arena);
     let i = 0;
-    breakingRound(seed, (m, events) => {
+    breakingRound(seed, arena, (m, events) => {
       if (m !== match) {
         match = m;
-        renderer = new MatchRenderer(stage, match, []);
+        renderer = new MatchRenderer(stage, match, [], look);
       }
       renderer.handle(events);
       if (i++ % 2 === 0) renderer.draw(1, SIM.dt * 2);
@@ -144,7 +164,10 @@ const scenes = {
     for (const s of segments) {
       const [x, y] = middle(s);
       if (nearRider(x, y)) continue;
-      const shown = shows(image, colours[s.owner]!, x, y);
+      const glass = colours[s.owner]!;
+      // A dark colour-blind mark can cover the middle of a piece, with glass just beside it.
+      const marked = look.marks && shows(image, [OUTLINE], x, y) && shows(image, glass, x, y, 5);
+      const shown = shows(image, glass, x, y) || (s.alive && marked);
       if (s.alive && !shown) hidden.push(`${s.owner} at ${x.toFixed()}, ${y.toFixed()}`);
       // Wall next to a shattered piece can still show there, so ask only about clear floor.
       const close = match.round.walls.distance(x, y, SIM.wall.halfWidth * 2 + 4) < Infinity;
@@ -172,12 +195,31 @@ const scenes = {
     return false;
   },
 
+  /** Riders whose wall shows no more dark spots with the colour-blind marks on than without. */
+  unmarked(): string[] {
+    const darkSpots = (marks: boolean) => {
+      look.marks = marks;
+      renderer.draw(1, 0);
+      const image = stage.ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return PLAYERS.map((_, id) => {
+        const own = match.round.walls.segments.filter((s) => s.alive && s.owner === id);
+        return own.filter((s) => shows(image, [OUTLINE], ...middle(s), 1)).length;
+      });
+    };
+    const plain = darkSpots(false);
+    const marked = darkSpots(true);
+    return PLAYERS.filter((_, id) => marked[id]! <= plain[id]! * 1.5).map((p) => {
+      const id = PLAYERS.indexOf(p);
+      return `${p.name}: ${plain[id]} dark spots without marks, ${marked[id]} with`;
+    });
+  },
+
   /** How far the picture built up frame by frame differs from one painted afresh, 0 to 255. */
   drift(): { worst: number; changed: number } {
     const grab = () => stage.ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     for (let i = 0; i < 40; i++) renderer.draw(1, 0.1);
     const kept = grab();
-    new MatchRenderer(stage, match, []).draw(1, 0);
+    new MatchRenderer(stage, match, [], look).draw(1, 0);
     const fresh = grab();
     let worst = 0;
     let changed = 0;

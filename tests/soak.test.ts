@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BasicBot } from '../src/ai/basic-bot';
+import type { Controller } from '../src/ai/controller';
+import { RIVAL_LEVELS } from '../src/ai/levels';
 import { ARENAS } from '../src/sim/arenas';
 import { SIM } from '../src/sim/config';
 import { segmentDistance } from '../src/sim/geometry';
@@ -9,6 +11,11 @@ import type { Rider, Round } from '../src/sim/round';
 
 /** Matches for each arena and number of riders. CI's soak job asks for many more. */
 const MATCHES = Number(process.env.SOAK_MATCHES ?? 1);
+const KINDS: ((seed: number) => Controller)[] = [
+  ...RIVAL_LEVELS.map((l) => l.createController),
+  (seed) => new BasicBot(seed),
+];
+
 const LONGEST_ROUND = 180;
 
 /** Whether a living rider's front wheel went right through a wall during the last step. */
@@ -35,14 +42,17 @@ describe.each(ARENAS)('many seeded matches on $name', (arena) => {
       for (let seed = 1; seed <= MATCHES; seed++) {
         const match = new Match({ arena, riders, seed });
         const rng = new Rng(seed);
-        const bots = Array.from({ length: riders }, (_, i) => new BasicBot(seed * 10 + i));
+        // Seats move on with each seed, so over four or more every kind of rider takes every seat.
+        const bots = Array.from({ length: riders }, (_, i) =>
+          KINDS[(seed + i) % KINDS.length]!(seed * 10 + i),
+        );
         while (match.phase !== 'matchOver') {
           const { round } = match;
           // Pinch at random too, so gaps and scraps turn up often.
-          const ride = (b: BasicBot, i: number) => ({
-            ...b.think(round, i),
-            pinch: rng.next() < 0.02,
-          });
+          const ride = (b: Controller, i: number) => {
+            const input = b.think(round, i);
+            return { ...input, pinch: input.pinch || rng.next() < 0.02 };
+          };
           match.step(match.phase === 'riding' ? bots.map(ride) : []);
           const where = `seed ${seed}, round ${match.roundNumber}, ${round.time.toFixed(2)} s`;
           if (round.time > LONGEST_ROUND) throw new Error(`Round never ended: ${where}`);

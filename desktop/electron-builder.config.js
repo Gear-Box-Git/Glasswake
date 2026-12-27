@@ -1,4 +1,4 @@
-/** The release tag gives the version, so there is no number to keep in step. */
+/** Set by the Desktop workflow for a release. Every other build is a development build. */
 const version = process.env.GLASSWAKE_VERSION || '0.0.0-dev';
 
 export default {

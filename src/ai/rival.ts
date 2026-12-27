@@ -198,7 +198,7 @@ export class Rival implements Controller {
       const score =
         space +
         this.comfort(me, ride) -
-        this.crowding(round.time, me, others, ride) -
+        this.crowding(round.time, others, ride) -
         (skill.foresight - ride.clear) * RIVAL.danger -
         (hopeless ? RIVAL.danger : 0) -
         Math.abs(ride.steer - this.input.steer) * RIVAL.steady +
@@ -431,8 +431,8 @@ export class Rival implements Controller {
   }
 
   /** How uncomfortably close a ride would come to other riders, half way and at its end. */
-  private crowding(time: number, me: Rider, others: readonly Seen[], { path }: Ride): number {
-    const { opening, elbowRoom, huntedRoom, crowding, giveWay } = RIVAL;
+  private crowding(time: number, others: readonly Seen[], { path }: Ride): number {
+    const { opening, elbowRoom, huntedRoom, crowding } = RIVAL;
     // Caution fades over the opening. Ending it all at once would leave riders boxed in by it.
     const early = Math.max(0, 1 - time / opening);
     const fan = RIVAL.fan * early;
@@ -441,9 +441,6 @@ export class Rival implements Controller {
     for (const { id, now, speed } of others) {
       const room = id === this.target ? elbowRoom * huntedRoom : elbowRoom;
       const by = front(now);
-      // Give way to the right. Otherwise two riders heading for one gap both take it, or both turn.
-      const right = (now.y - me.y) * Math.cos(me.heading) > (now.x - me.x) * Math.sin(me.heading);
-      const weight = right ? giveWay : 1;
       for (const i of [path.length >> 1, path.length - 1]) {
         const { x, y } = front(path[i]!);
         const far = speed * i * TICK;
@@ -451,7 +448,7 @@ export class Rival implements Controller {
         for (const turn of [-fan, 0, fan]) {
           const toX = by.x + Math.cos(now.heading + turn) * far;
           const toY = by.y + Math.sin(now.heading + turn) * far;
-          worst = Math.max(worst, weight * (1 - Math.hypot(x - toX, y - toY) / room));
+          worst = Math.max(worst, 1 - Math.hypot(x - toX, y - toY) / room);
         }
       }
     }
@@ -507,7 +504,7 @@ export class Rival implements Controller {
     const ride: Ride = { steer: 0, clear, path, own: 0, rival: 0 };
     return (
       this.spaceAfter(me, others, ride, me.pinchLeft, true) -
-      this.crowding(round.time, me, others, ride) -
+      this.crowding(round.time, others, ride) -
       (foresight - clear) * RIVAL.danger
     );
   }

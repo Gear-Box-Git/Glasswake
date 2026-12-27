@@ -89,8 +89,6 @@ export const RIVAL = {
   /** Riders leave each other this much space, and most of all in the opening. */
   elbowRoom: 260,
   crowding: { opening: 2, later: 0.5 },
-  /** How much more it minds someone on its right, whom it gives way to. */
-  giveWay: 1,
   /** How far to each side it expects others might turn during the opening. */
   fan: 0.6,
   /** The one being hunted still gets this share of it, or hunts would end in head-on crashes. */
@@ -164,7 +162,7 @@ export const RIVALS = {
     breakAbove: 3,
     pinchAbove: Infinity,
   },
-  /** Races along its own glow, charges Break and spends it freely. Hunts in short bursts. */
+  /** Rides beside walls for speed and charge, and spends Break freely. Hunts in short bursts. */
   glazier: {
     reaction: 0.27,
     thinkEvery: 0.14,

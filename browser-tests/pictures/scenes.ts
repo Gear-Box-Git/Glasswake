@@ -166,7 +166,7 @@ const scenes = {
       if (nearRider(x, y)) continue;
       const glass = colours[s.owner]!;
       // A dark colour-blind mark can cover the middle of a piece, with glass just beside it.
-      const marked = look.marks && shows(image, [OUTLINE], x, y, 1) && shows(image, glass, x, y, 5);
+      const marked = look.marks && shows(image, [OUTLINE], x, y) && shows(image, glass, x, y, 5);
       const shown = shows(image, glass, x, y) || (s.alive && marked);
       if (s.alive && !shown) hidden.push(`${s.owner} at ${x.toFixed()}, ${y.toFixed()}`);
       // Wall next to a shattered piece can still show there, so ask only about clear floor.

@@ -23,7 +23,10 @@ export function pointSegmentDistance(
   const dy = by - ay;
   const len2 = dx * dx + dy * dy;
   const t = len2 === 0 ? 0 : clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0, 1);
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  const ex = px - ax - t * dx;
+  const ey = py - ay - t * dy;
+  // Not Math.hypot, which is many times slower. This runs more than anything else in the game.
+  return Math.sqrt(ex * ex + ey * ey);
 }
 
 const cross = (ax: number, ay: number, bx: number, by: number) => ax * by - ay * bx;

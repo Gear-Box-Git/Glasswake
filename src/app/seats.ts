@@ -1,5 +1,5 @@
-import { BasicBot } from '../ai/basic-bot';
 import type { Controller } from '../ai/controller';
+import { DEFAULT_LEVEL, RIVAL_LEVELS } from '../ai/levels';
 import type { Pad } from '../input/gamepad';
 import { layoutName } from '../input/key-names';
 import { KeyboardController } from '../input/keyboard';
@@ -30,15 +30,15 @@ export interface Choice {
   seat: Seat;
 }
 
-const RIVALS: readonly Choice[] = [
-  {
-    id: 'rival-basic',
-    label: 'Rival',
+const RIVALS = RIVAL_LEVELS.map(({ id, name, createController }): Choice => {
+  return {
+    id: `rival-${id}`,
+    label: name,
     device: false,
-    seat: { human: false, createController: (seed) => new BasicBot(seed) },
-  },
-];
-const DEFAULT_RIVAL = RIVALS[0]!.id;
+    seat: { human: false, createController },
+  };
+});
+const DEFAULT_RIVAL = `rival-${DEFAULT_LEVEL.id}`;
 
 const keysId = (set: number) => `keys-${set}`;
 export const padId = (pad: Pad) => `pad-${pad.index}`;

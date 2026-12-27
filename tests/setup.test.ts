@@ -26,7 +26,7 @@ function setup() {
 it('gives a cycle to someone alone who picks up a gamepad', () => {
   const { app, settings, plug } = setup();
   new SetupScreen(app, plug(0));
-  expect(settings.value.picks.slice(0, 2)).toEqual(['pad-0', 'rival-basic']);
+  expect(settings.value.picks.slice(0, 2)).toEqual(['pad-0', 'rival-apprentice']);
 });
 
 it('adds a rider for each gamepad that joins, up to four, and never starts without one', () => {

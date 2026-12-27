@@ -57,9 +57,10 @@ export class SetupScreen extends MenuScreen {
       this.app.sound.menu('accept');
       return;
     }
-    const riding = this.app.gamepads.pads.filter((p) => this.rides(p));
+    const rode = pad && this.rides(pad);
     super.action(action);
-    for (const p of riding) if (!this.rides(p)) this.watching.add(p);
+    // Only by their own press. Someone whose cycle was taken by another player can still rejoin.
+    if (pad && rode && !this.rides(pad)) this.watching.add(pad);
     for (const p of this.watching) if (this.rides(p)) this.watching.delete(p);
   }
 

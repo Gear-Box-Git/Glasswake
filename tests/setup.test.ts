@@ -63,3 +63,15 @@ it('lets someone with only a gamepad hand their cycle to a rival and start', () 
   expect(settings.value.picks).toEqual(['rival-apprentice', 'rival-master']);
   expect(go.mock.calls[0]![0]).toBeInstanceOf(MatchScreen);
 });
+
+it('lets someone rejoin after another player gave their cycle away', () => {
+  const { app, go, settings, plug } = setup();
+  const [first, second] = [plug(0), plug(1)];
+  settings.set({ riders: 2, picks: ['pad-0', 'pad-1'] });
+  const screen = new SetupScreen(app, first);
+  for (const a of ['up', 'up', 'right', 'down', 'down'] as const) screen.action(a, first);
+  expect(settings.value.picks[1]).toMatch(/^rival-/);
+  screen.action('accept', second);
+  expect(settings.value.picks).toEqual(['pad-0', 'pad-1']);
+  expect(go).not.toHaveBeenCalled();
+});

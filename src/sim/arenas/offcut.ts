@@ -11,6 +11,6 @@ export const offcut: ArenaDef = {
   spawns: {
     2: facing(start(-440, -110, 0)),
     3: FAN,
-    4: facing(start(-260, -230, 0), start(340, -80, 90)),
+    4: facing(start(-250, -230, 0), start(300, -80, 90)),
   },
 };

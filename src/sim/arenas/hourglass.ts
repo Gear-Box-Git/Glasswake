@@ -17,7 +17,8 @@ export const hourglass: ArenaDef = {
   blocks: [],
   spawns: {
     2: facing(start(-690, -60, 0)),
-    3: [start(-300, -160, 180), start(-300, 160, 180), start(690, 0, 180)],
+    // One in each room and one in the neck: two who share a room curl into each other.
+    3: [start(-690, -120, 0), start(690, 120, 180), start(0, 0, 0)],
     4: mirrored(start(-300, -130, 200)),
   },
 };

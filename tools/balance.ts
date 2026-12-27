@@ -1,7 +1,7 @@
 /**
  * Measures how fair each starting place is, by letting rivals ride many seeded rounds.
  *
- *   npm run balance -- [rounds] [arena id] [level]
+ *   npm run balance -- [rounds] [arena id | all] [level]
  *
  * Wins are listed by starting place, not by rider. An even split is a fair arena. "Early" is the
  * share of riders out within 5 seconds, and "edge" the share of crashes into the edge or a block.
@@ -22,6 +22,7 @@ function measure(def: ArenaDef, riders: RiderCount, rounds: number, level: Rival
   const times: number[] = [];
   let early = 0;
   let edge = 0;
+  let draws = 0;
   let crashes = 0;
   for (let i = 0; i < rounds; i++) {
     // Move everyone round one place each time, so a rider's id cannot tilt the result.
@@ -39,7 +40,8 @@ function measure(def: ArenaDef, riders: RiderCount, rounds: number, level: Rival
         if (e.cause.kind === 'edge') edge++;
       }
     }
-    if (round.winner !== null) wins[order[round.winner]!]!++;
+    if (round.winner === null) draws++;
+    else wins[order[round.winner]!]!++;
     times.push(round.time);
   }
   times.sort((a, b) => a - b);
@@ -49,16 +51,17 @@ function measure(def: ArenaDef, riders: RiderCount, rounds: number, level: Rival
     `${def.name.padEnd(14)} ${riders} riders  ${share.padEnd(20)} half end by ${middle} s`,
     `early ${percent(early, rounds * riders)}`,
     `edge ${percent(edge, crashes)}`,
+    `draws ${percent(draws, rounds)}`,
   ].join('  ');
 }
 
-const [rounds = '300', only, levelId = 'glazier'] = process.argv.slice(2);
+const [rounds = '300', only = 'all', levelId = 'glazier'] = process.argv.slice(2);
 const level = RIVAL_LEVELS.find((l) => l.id === levelId);
-if (!(Number(rounds) >= 1) || (only && !ARENAS.some((a) => a.id === only)) || !level) {
+if (!(Number(rounds) >= 1) || (only !== 'all' && !ARENAS.some((a) => a.id === only)) || !level) {
   const ids = (list: readonly { id: string }[]) => list.map((x) => x.id).join(' | ');
-  throw new Error(`Use: npm run balance -- [rounds] [${ids(ARENAS)}] [${ids(RIVAL_LEVELS)}]`);
+  throw new Error(`Use: npm run balance -- [rounds] [all | ${ids(ARENAS)}] [${ids(RIVAL_LEVELS)}]`);
 }
 for (const def of ARENAS)
-  if (!only || def.id === only)
+  if (only === 'all' || def.id === only)
     for (const riders of [2, 3, 4] as const)
       console.log(measure(def, riders, Number(rounds), level));

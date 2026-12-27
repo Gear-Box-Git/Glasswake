@@ -49,8 +49,8 @@ export const mirrored = ({ x, y, heading }: Spawn): Spawn[] => {
 };
 
 /**
- * Three starting places in the middle, facing outwards a third of a turn apart. In an arena with an
- * open middle this is the closest that three riders get to equal.
+ * Three starting places in the middle, fanning outwards: up to the left, up to the right, and
+ * down. In an arena with an open middle it measured fairer than two riders facing one.
  */
 export const FAN: readonly Spawn[] = [
   start(-120, -40, 200),

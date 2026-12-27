@@ -15,7 +15,7 @@ export const leadLines: ArenaDef = {
   ],
   spawns: {
     2: facing(start(-680, -240, 0)),
-    3: [start(-680, -240, 0), start(-680, 240, 0), start(680, 0, 180)],
+    3: [start(-90, -240, 180), start(-90, 240, 180), start(90, 0, 0)],
     4: mirrored(start(-90, -240, 180)),
   },
 };

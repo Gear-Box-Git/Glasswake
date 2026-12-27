@@ -47,3 +47,13 @@ export const mirrored = ({ x, y, heading }: Spawn): Spawn[] => {
     { x, y: low, heading: -heading },
   ];
 };
+
+/**
+ * Three starting places in the middle, fanning outwards: up to the left, up to the right, and
+ * down. In an arena with an open middle it measured fairer than two riders facing one.
+ */
+export const FAN: readonly Spawn[] = [
+  start(-120, -40, 200),
+  start(120, -40, 340),
+  start(0, -60, 90),
+];

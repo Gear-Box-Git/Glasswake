@@ -1,23 +1,23 @@
 import type { ArenaDef } from '../arena';
-import { andTurned, facing, mirrored, start } from './shapes';
+import { andTurned, FAN, facing, mirrored, start } from './shapes';
 
-/** A wide plus: the long side arms are dead ends, so everyone fights for the middle. */
+/** A wide plus. The way out of every arm is through the middle. */
 export const crossbeams: ArenaDef = {
   id: 'crossbeams',
   name: 'Crossbeams',
-  blurb: 'TWO DEAD ENDS. OWN THE MIDDLE',
+  blurb: 'DEEP CORNERS. DO NOT GET BOXED IN',
   edge: andTurned([
-    { x: 40, y: 265 },
-    { x: 470, y: 265 },
-    { x: 470, y: 84 },
-    { x: 1130, y: 84 },
-    { x: 1130, y: 265 },
-    { x: 1560, y: 265 },
+    { x: 40, y: 215 },
+    { x: 400, y: 215 },
+    { x: 400, y: 84 },
+    { x: 1200, y: 84 },
+    { x: 1200, y: 215 },
+    { x: 1560, y: 215 },
   ]),
   blocks: [],
   spawns: {
-    2: facing(start(-690, -60, 0)),
-    3: [start(-690, -90, 0), start(-690, 90, 0), start(450, 0, 180)],
-    4: mirrored(start(-690, -100, 0)),
+    2: facing(start(-690, -100, 0)),
+    3: FAN,
+    4: mirrored(start(-690, -120, 0)),
   },
 };

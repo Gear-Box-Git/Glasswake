@@ -39,7 +39,7 @@ const U_TURN = (() => {
 })();
 
 /** Arenas whose four starts are two pairs, balanced by measuring instead of by mirroring. */
-const PAIRED = ['offcut'];
+const PAIRED = ['kiln-walk', 'offcut'];
 
 describe.each(ARENAS)('$name', (def) => {
   const arena = new Arena(def);

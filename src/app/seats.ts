@@ -27,14 +27,17 @@ export interface Choice {
   label: string;
   /** Something a person holds, so only one rider can have it. Rivals are not. */
   device: boolean;
+  /** One line for the menu on what to expect. */
+  about: string;
   seat: Seat;
 }
 
-const RIVALS = RIVAL_LEVELS.map(({ id, name, createController }): Choice => {
+const RIVALS = RIVAL_LEVELS.map(({ id, name, about, createController }): Choice => {
   return {
     id: `rival-${id}`,
     label: name,
     device: false,
+    about,
     seat: { human: false, createController },
   };
 });
@@ -63,6 +66,7 @@ export function allChoices(
       id: keysId(set),
       label: keys.length <= 26 ? keys : `Key set ${sets.map((i) => i + 1).join(' or ')}`,
       device: true,
+      about: 'Keys are left, right, pinch, break',
       seat: { human: true, createController: () => new KeyboardController(keyboard, layouts) },
     };
   });
@@ -71,6 +75,7 @@ export function allChoices(
       id: padId(pad),
       label: `Controller ${pad.index + 1}`,
       device: true,
+      about: 'Stick steers. Left hand pinches, right hand breaks',
       seat: padSeat(pad),
     };
   });

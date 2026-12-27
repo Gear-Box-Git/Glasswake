@@ -37,7 +37,8 @@ jobs:
           else
             tag="v$(node -p 'require("./package.json").version')"
             released=$(git ls-remote origin "refs/tags/$tag")
-            if [[ -n "$released" ]]; then exit 0; fi
+            # Versions before 1.0.0 are not released.
+            if [[ -n "$released" || "$tag" == v0.* ]]; then exit 0; fi
           fi
           echo "GLASSWAKE_VERSION=${tag#v}" >> "$GITHUB_ENV"
           echo "release=$tag" >> "$GITHUB_OUTPUT"

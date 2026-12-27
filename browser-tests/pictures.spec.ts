@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { ARENAS } from '../src/sim/arenas';
 import type { Scenes } from './pictures/scenes';
 
 type SceneWindow = Window & { scenes: Scenes };
@@ -37,18 +38,22 @@ test('a pinch leaves clear floor between two stretches of wall', async ({ page }
   expect((await scene(page, (s) => s.drift())).changed).toBeLessThan(0.0005);
 });
 
-for (const from of [1, 1001, 2001])
-  test(`every wall shows in a crowded round with several Breaks, from seed ${from}`, async ({
-    page,
-  }) => {
-    await page.evaluate((n) => (window as unknown as SceneWindow).scenes.crowded(n), from);
+const crowds = ARENAS.map((a) => ({ id: a.id, name: a.name, marks: false }));
+crowds.push({ ...crowds[0]!, name: `${crowds[0]!.name} with colour-blind marks`, marks: true });
+
+for (const { id, name, marks } of crowds)
+  test(`every wall shows in a crowded round with several Breaks on ${name}`, async ({ page }) => {
+    await page.evaluate(
+      ([arena, marked]) => (window as unknown as SceneWindow).scenes.crowded(arena, marked),
+      [id, marks] as const,
+    );
     expect(await scene(page, (s) => s.audit())).toEqual(clean);
     expect((await scene(page, (s) => s.drift())).changed).toBeLessThan(0.0005);
   });
 
 test('a crowded round draws quickly', async ({ page }) => {
   await scene(page, (s) => {
-    s.crowded(1);
+    s.crowded('workshop-roof');
   });
   const time = await scene(page, (s) => s.frameTime(120));
   test.info().annotations.push({ type: 'frame time', description: JSON.stringify(time) });

@@ -1,10 +1,38 @@
 import { PLAYERS } from '../src/render/palette';
+import { ARENAS } from '../src/sim/arenas';
 import { expect, test } from './game';
 
 const glass = PLAYERS.flatMap((p) => p.glass);
 
 test('opens from disk and shows the title', async ({ game }) => {
   expect(await game.coverage(['#ffffff'])).toBeGreaterThan(0.005);
+});
+
+test('the menus lead a new player to a match, and choices are remembered', async ({ game }) => {
+  const { page } = game;
+  const press = async (...keys: string[]) => {
+    for (const key of keys) {
+      await page.keyboard.press(key);
+      await game.advance(0.05);
+    }
+  };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('glasswake') ?? '{}'));
+  // How to play and back, then Settings, and colour-blind marks on.
+  await press('ArrowDown', 'Enter', 'Escape', 'ArrowDown', 'Enter');
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'Escape');
+  expect((await saved()).marks).toBe(true);
+  // Play, then up from Start to the arena and the last rider.
+  await press('ArrowUp', 'ArrowUp', 'Enter', 'ArrowUp', 'ArrowRight', 'ArrowUp', 'ArrowRight');
+  const chosen = await saved();
+  expect(chosen.arena).toBe(ARENAS[1]!.id);
+  expect(chosen.picks[3]).not.toBe('rival-apprentice');
+  await page.reload();
+  await game.advance(0.1);
+  await press('Enter');
+  expect(await saved()).toEqual(chosen);
+  await press('Enter');
+  await game.advance(3.5);
+  for (const p of PLAYERS) expect(await game.coverage(p.glass), p.name).toBeGreaterThan(0.0005);
 });
 
 test('a match starts and every rider lays a wall', async ({ game }) => {

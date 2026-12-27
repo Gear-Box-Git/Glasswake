@@ -109,6 +109,8 @@ test('resizing mid-round keeps the walls', async ({ game }) => {
 
 test('a whole match of rivals plays to a result, then starts again', async ({ game }) => {
   await game.startMatch(0);
+  await game.advance(1);
+  expect(await game.coverage(glass)).toBeGreaterThan(0.002);
   let last = '';
   let finished = false;
   // The result is the only thing that holds still while nobody has paused.

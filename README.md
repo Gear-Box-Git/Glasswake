@@ -2,7 +2,7 @@
 
 A flat, top-down light cycle arena for 2 to 4 players, human or computer. Your cycle never stops and leaves a solid wall of stained glass. Hit a wall, the arena edge or another cycle and you are out. The last one riding wins the round, and the first to 3 rounds wins the match.
 
-**In development.** Early versions are ready to try.
+It has seven arenas, three levels of computer rival, play for up to four people on one computer, controller support and a colour-blind option.
 
 ## Download
 

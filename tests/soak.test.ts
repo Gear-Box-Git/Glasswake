@@ -42,7 +42,7 @@ describe.each(ARENAS)('many seeded matches on $name', (arena) => {
       for (let seed = 1; seed <= MATCHES; seed++) {
         const match = new Match({ arena, riders, seed });
         const rng = new Rng(seed);
-        // Every kind of rider takes a turn in every seat.
+        // Seats move on with each seed, so over four or more every kind of rider takes every seat.
         const bots = Array.from({ length: riders }, (_, i) =>
           KINDS[(seed + i) % KINDS.length]!(seed * 10 + i),
         );

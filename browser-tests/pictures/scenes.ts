@@ -195,6 +195,25 @@ const scenes = {
     return false;
   },
 
+  /** Riders whose wall shows no more dark spots with the colour-blind marks on than without. */
+  unmarked(): string[] {
+    const darkSpots = (marks: boolean) => {
+      look.marks = marks;
+      renderer.draw(1, 0);
+      const image = stage.ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return PLAYERS.map((_, id) => {
+        const own = match.round.walls.segments.filter((s) => s.alive && s.owner === id);
+        return own.filter((s) => shows(image, [OUTLINE], ...middle(s), 1)).length;
+      });
+    };
+    const plain = darkSpots(false);
+    const marked = darkSpots(true);
+    return PLAYERS.filter((_, id) => marked[id]! <= plain[id]! * 1.5).map((p) => {
+      const id = PLAYERS.indexOf(p);
+      return `${p.name}: ${plain[id]} dark spots without marks, ${marked[id]} with`;
+    });
+  },
+
   /** How far the picture built up frame by frame differs from one painted afresh, 0 to 255. */
   drift(): { worst: number; changed: number } {
     const grab = () => stage.ctx.getImageData(0, 0, canvas.width, canvas.height).data;

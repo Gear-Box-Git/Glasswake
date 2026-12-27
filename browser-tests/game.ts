@@ -72,6 +72,24 @@ export class Game {
     return this.page.evaluate(() => document.querySelector('canvas')!.toDataURL());
   }
 
+  /** The colour at a point on the 1600 x 900 stage, as #rrggbb. */
+  colourAt(x: number, y: number): Promise<string> {
+    return this.page.evaluate(
+      ([sx, sy]) => {
+        const canvas = document.querySelector('canvas')!;
+        const { width, height } = canvas;
+        const scale = Math.min(width / 1600, height / 900);
+        const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+        const px = Math.round((width - 1600 * scale) / 2 + sx * scale);
+        const py = Math.round((height - 900 * scale) / 2 + sy * scale);
+        ctx.drawImage(canvas, px, py, 1, 1, 0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return `#${[r, g, b].map((v) => v!.toString(16).padStart(2, '0')).join('')}`;
+      },
+      [x, y] as const,
+    );
+  }
+
   /** How many pixels are exactly one of these colours, as a share of the 1600 x 900 stage. */
   coverage(colours: readonly string[]): Promise<number> {
     return this.page.evaluate((wanted) => {

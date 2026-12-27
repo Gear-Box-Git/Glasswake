@@ -49,6 +49,7 @@ for (const { id, name, marks } of crowds)
     );
     expect(await scene(page, (s) => s.audit())).toEqual(clean);
     expect((await scene(page, (s) => s.drift())).changed).toBeLessThan(0.0005);
+    if (marks) expect(await scene(page, (s) => s.unmarked())).toEqual([]);
   });
 
 test('a crowded round draws quickly', async ({ page }) => {

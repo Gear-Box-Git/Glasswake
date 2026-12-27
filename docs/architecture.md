@@ -45,4 +45,4 @@ An arena is laid out on a 1600 x 900 stage. y grows downwards, heading 0 points 
 
 `tests/` runs the rules in plain Node. `tests/soak.test.ts` rides whole matches on every listed arena. CI asks it for many more with `SOAK_MATCHES`.
 
-`npm run test:browser` runs `browser-tests/` (the first time, run `npx playwright install chromium`). `game.spec.ts` plays the built page on a clock the test controls. `startMatch` in `game.ts` is the only place that knows how to get from the title to a match, so update it when the menus change. `pictures.spec.ts` compares what is drawn with what the simulation holds, so new art needs no new reference pictures.
+`npm run test:browser` runs `browser-tests/` (the first time, run `npx playwright install chromium`). `game.spec.ts` plays the built page on a clock the test controls. `startMatch` in `game.ts` gets every other test from the title to a match, and one test walks the menus row by row, so update both when the menus change. `pictures.spec.ts` compares what is drawn with what the simulation holds, so new art needs no new reference pictures.

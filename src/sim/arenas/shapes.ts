@@ -47,3 +47,13 @@ export const mirrored = ({ x, y, heading }: Spawn): Spawn[] => {
     { x, y: low, heading: -heading },
   ];
 };
+
+/**
+ * Three starting places in the middle, facing outwards a third of a turn apart. In an arena with an
+ * open middle this is the closest that three riders get to equal.
+ */
+export const FAN: readonly Spawn[] = [
+  start(-120, -40, 200),
+  start(120, -40, 340),
+  start(0, -60, 90),
+];

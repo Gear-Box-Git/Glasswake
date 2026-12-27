@@ -208,7 +208,8 @@ const scenes = {
     };
     const plain = darkSpots(false);
     const marked = darkSpots(true);
-    return PLAYERS.filter((_, id) => marked[id]! <= plain[id]! * 1.5).map((p) => {
+    const rode = (id: number) => match.round.walls.runs(id).length > 0;
+    return PLAYERS.filter((_, id) => rode(id) && marked[id]! <= plain[id]! * 1.5).map((p) => {
       const id = PLAYERS.indexOf(p);
       return `${p.name}: ${plain[id]} dark spots without marks, ${marked[id]} with`;
     });

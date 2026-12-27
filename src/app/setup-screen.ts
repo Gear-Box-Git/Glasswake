@@ -3,7 +3,7 @@ import type { MenuAction } from '../input/menu-action';
 import { drawArenaPreview } from '../render/arena-preview';
 import { drawCycle } from '../render/cycle';
 import { drawText, fitText } from '../render/lettering';
-import { PLAYERS } from '../render/palette';
+import { COLOURS, PLAYERS } from '../render/palette';
 import type { ArenaDef, RiderCount } from '../sim/arena';
 import { ARENAS } from '../sim/arenas';
 import { SIM } from '../sim/config';
@@ -21,6 +21,8 @@ const step = <T>(list: readonly T[], now: T, by: number): T =>
 /** Who rides and where. Everything here is remembered for next time. */
 export class SetupScreen extends MenuScreen {
   protected readonly title = 'Set up a match';
+  /** Gamepads whose owner gave up their cycle. They use the menu without being given another. */
+  private readonly watching = new Set<Pad>();
 
   /** `pad` is the gamepad that opened this screen. */
   constructor(app: AppContext, pad?: Pad) {
@@ -50,11 +52,19 @@ export class SetupScreen extends MenuScreen {
   override action(action: MenuAction, pad?: Pad): void {
     // From someone without a cycle, these ask for one. They never start a match without them.
     const asks = action === 'accept' || action === 'pause';
-    if (!asks || !pad || this.picks.includes(padId(pad))) super.action(action);
-    else {
+    if (asks && pad && !this.rides(pad) && !this.watching.has(pad)) {
       this.join(pad);
       this.app.sound.menu('accept');
+      return;
     }
+    const riding = this.app.gamepads.pads.filter((p) => this.rides(p));
+    super.action(action);
+    for (const p of riding) if (!this.rides(p)) this.watching.add(p);
+    for (const p of this.watching) if (this.rides(p)) this.watching.delete(p);
+  }
+
+  private rides(pad: Pad): boolean {
+    return this.picks.includes(padId(pad));
   }
 
   private get picks(): string[] {
@@ -79,7 +89,7 @@ export class SetupScreen extends MenuScreen {
     const { picks, arena } = this;
     const all = allChoices(this.app, picks);
     const joinable =
-      gamepads.pads.some((p) => !picks.includes(padId(p))) &&
+      gamepads.pads.some((p) => !picks.includes(padId(p)) && !this.watching.has(p)) &&
       (riders < PLAYERS.length || picks.some((p) => p.startsWith('rival')));
     return [
       {
@@ -92,11 +102,7 @@ export class SetupScreen extends MenuScreen {
         return {
           label: PLAYERS[i]!.name,
           value: choice.label,
-          hint: choice.seat.human
-            ? choice.seat.pad
-              ? 'Stick steers. Left hand pinches, right hand breaks'
-              : 'Keys are left, right, pinch, break'
-            : 'Left or right to give this cycle to someone',
+          hint: choice.about,
           draw: (ctx, box, ink) => this.rider(ctx, i, box, ink),
           change: (by) => this.pick(i, step(freeChoices(all, picks, i), choice, by).id),
         };
@@ -138,6 +144,13 @@ export class SetupScreen extends MenuScreen {
     const { name } = PLAYERS[i]!;
     const { marks } = this.app.settings.value;
     const middle = box.y + box.h / 2;
+    if (ink !== COLOURS.text) {
+      // On the bright selected row, the yellow cycle would hardly show.
+      ctx.beginPath();
+      ctx.roundRect(box.x + 10, box.y + 8, 112, box.h - 16, 6);
+      ctx.fillStyle = COLOURS.floor;
+      ctx.fill();
+    }
     drawCycle(ctx, box.x + 32, middle, 0, i, { size: 1.1, marks });
     drawText(ctx, name, box.x + 134, middle - 12, { size: 24, colour: ink });
   }

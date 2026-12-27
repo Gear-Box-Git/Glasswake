@@ -47,3 +47,19 @@ it('adds a rider for each gamepad that joins, up to four, and never starts witho
   expect(settings.value.picks).toEqual(['keys-0', 'pad-0', 'pad-1', 'pad-2']);
   expect(go.mock.calls[0]![0]).toBeInstanceOf(MatchScreen);
 });
+
+it('lets someone with only a gamepad hand their cycle to a rival and start', () => {
+  const { app, go, settings, plug } = setup();
+  const pad = plug(0);
+  settings.set({ riders: 2, picks: ['pad-0', 'rival-master'] });
+  const screen = new SetupScreen(app, pad);
+  screen.action('down', pad);
+  screen.action('down', pad);
+  screen.action('right', pad);
+  expect(settings.value.picks).toEqual(['rival-apprentice', 'rival-master']);
+  screen.action('up', pad);
+  screen.action('up', pad);
+  screen.action('accept', pad);
+  expect(settings.value.picks).toEqual(['rival-apprentice', 'rival-master']);
+  expect(go.mock.calls[0]![0]).toBeInstanceOf(MatchScreen);
+});

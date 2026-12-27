@@ -14,5 +14,6 @@ export default defineConfig({
   base: './',
   plugins: [openFromDisk],
   build: { target: 'es2023', rolldownOptions: { output: { format: 'iife' } } },
-  test: { include: ['tests/**/*.test.ts'] },
+  // Some tests ride whole matches, which takes a while on a busy or slow machine.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 });

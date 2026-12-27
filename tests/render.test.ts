@@ -81,4 +81,17 @@ describe('cues', () => {
     cues.update(round, 1);
     expect(cues.breakRefused(0)).toBe(false);
   });
+
+  it('carries nothing over into the next round, even before it starts', () => {
+    const cues = new Cues([0]);
+    const last = new Round(field, 2);
+    last.riders[0]!.ownGlow = 1;
+    cues.update(last, 1);
+    cues.handle([{ type: 'breakRefused', rider: 0, reason: 'charge' }]);
+    expect(cues.speedCue(0)).toBeGreaterThan(0.9);
+    // No time passes: this is the first frame of the countdown.
+    cues.update(new Round(field, 2), 0);
+    expect(cues.speedCue(0)).toBe(0);
+    expect(cues.breakRefused(0)).toBe(false);
+  });
 });

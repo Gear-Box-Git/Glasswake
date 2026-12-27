@@ -34,14 +34,13 @@ export class Cues {
   /** Seconds left to show each rider's refused press. */
   private readonly noPinch: number[] = [];
   private readonly noBreak: number[] = [];
+  private round: Round | null = null;
 
   constructor(private readonly humans: readonly number[]) {}
 
   handle(events: readonly GameEvent[]): void {
     for (const e of events) {
-      if (e.type === 'roundStart') {
-        for (const list of [this.flow, this.noPinch, this.noBreak]) list.length = 0;
-      } else if (e.type === 'pinchRefused' && this.humans.includes(e.rider))
+      if (e.type === 'pinchRefused' && this.humans.includes(e.rider))
         this.noPinch[e.rider] = REFUSED;
       else if (e.type === 'breakRefused' && this.humans.includes(e.rider))
         this.noBreak[e.rider] = REFUSED;
@@ -53,7 +52,16 @@ export class Cues {
     return (this.noBreak[id] ?? 0) > 0;
   }
 
+  /** How strongly a rider's speed cue shows: up to 1 for faster, down to -1 for slower. */
+  speedCue(id: number): number {
+    return this.flow[id] ?? 0;
+  }
+
   update(round: Round, dt: number): void {
+    // A new round shows during its countdown, before it starts, so look at the round itself.
+    if (this.round && this.round !== round)
+      for (const list of [this.flow, this.noPinch, this.noBreak]) list.length = 0;
+    this.round = round;
     for (const r of round.riders) {
       const effect = r.alive ? glowEffect(r) : 0;
       const target = Math.abs(effect) < NOTICEABLE ? 0 : Math.sign(effect);
@@ -79,7 +87,7 @@ export class Cues {
     ctx.rotate(at.heading);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const flow = this.flow[r.id] ?? 0;
+    const flow = this.speedCue(r.id);
     if (flow > 0.05) this.drawFaster(ctx, r, flow, reducedMotion);
     if (flow < -0.05) this.drawSlower(ctx, this.dragColour[r.id]!, -flow);
     const refused = (this.noBreak[r.id] ?? 0) > 0;

@@ -51,6 +51,9 @@ async function start() {
     const { id, result, error, method, params } = JSON.parse(data);
     if (method === 'Runtime.exceptionThrown')
       check(false, `script error: ${params.exceptionDetails.exception?.description}`);
+    // The game carries on without its sound if that fails, and only logs it.
+    if (method === 'Runtime.consoleAPICalled' && params.type === 'error')
+      check(false, `logged: ${params.args.map((a) => a.description ?? a.value).join(' ')}`);
     if (!waiting.has(id)) return;
     const { done, fail } = waiting.get(id);
     waiting.delete(id);
@@ -76,6 +79,15 @@ async function start() {
 
   return {
     run,
+    /** Load the page again with a script that runs before the game's own. */
+    async reloadWith(source) {
+      await send('Page.enable');
+      await send('Page.addScriptToEvaluateOnNewDocument', { source });
+      await send('Page.reload');
+      await until('the page again', 30, () =>
+        run('window.soundsOpened !== undefined && document.readyState === "complete"'),
+      );
+    },
     async press(key, code, keyCode) {
       const event = { key, code, windowsVirtualKeyCode: keyCode };
       await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...event });
@@ -122,6 +134,14 @@ const COLOURS_DRAWN = `new Promise((done) => requestAnimationFrame(() => {
   small.drawImage(canvas, 0, 0, 320, 180);
   done(new Set(new Uint32Array(small.getImageData(0, 0, 320, 180).data.buffer)).size);
 }))`;
+/**
+ * Most PCs run sound at 48000 Hz, but the test machine has no sound card. This has to be there before
+ * the game loads, because the desktop game opens its sound without waiting for a press.
+ */
+const COMMON_SOUND = `window.soundsOpened = 0;
+  window.AudioContext = class extends AudioContext {
+    constructor(options) { super({ sampleRate: 48000, ...options }); window.soundsOpened++; }
+  };`;
 const NOTE_KEYS = `window.keysSeen = [];
   addEventListener('keydown', (e) => window.keysSeen.push((e.altKey ? 'Alt+' : '') + e.key), true);`;
 const SIZES = '[innerWidth, innerHeight, screen.width, screen.height]';
@@ -154,9 +174,12 @@ check(
   'cannot reach the network',
 );
 const before = await first.shot('1-start');
+await first.reloadWith(COMMON_SOUND);
+await sleep(1000);
 await first.run(NOTE_KEYS);
 await first.press('Enter', 'Enter', 13); // Play
 await sleep(1000);
+check((await first.run('window.soundsOpened')) > 0, 'opens the sound as on a common PC');
 const setup = await first.shot('2-setup');
 check(before !== setup, 'answers the Enter key');
 await first.press('Enter', 'Enter', 13); // Start

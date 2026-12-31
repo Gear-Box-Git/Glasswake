@@ -78,6 +78,8 @@ const stayAwake = new StayAwake(navigator.wakeLock);
 
 let last = performance.now();
 function frame(now: number): void {
+  // Asked for first, so that an error in one frame cannot freeze the game for good.
+  requestAnimationFrame(frame);
   // After a stall, carry on from where the game was instead of racing to catch up.
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
@@ -91,6 +93,5 @@ function frame(now: number): void {
     paused: screen.paused ?? false,
   });
   stayAwake.update(!!screen.liveMatch && screen.liveMatch.phase !== 'matchOver');
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

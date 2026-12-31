@@ -9,11 +9,12 @@ function page() {
   const document = Object.assign(new EventTarget(), { hidden: false });
   const navigator = { userActivation: { hasBeenActive: false } };
   const audio = new FakeAudio();
-  const state = { opened: 0, broken: false, stuck: false };
+  const state = { opened: 0, broken: false, stuck: false, deviceRate: 48000 };
   class FakeContext {
     state = 'suspended';
-    constructor() {
+    constructor(options?: AudioContextOptions) {
       state.opened++;
+      audio.sampleRate = options?.sampleRate ?? state.deviceRate;
       if (state.broken) throw new Error('no sound device');
       const own = Object.getOwnPropertyDescriptors(audio.context);
       Object.defineProperties(this, own);
@@ -21,6 +22,9 @@ function page() {
     }
     async resume() {
       if (!state.stuck) this.state = 'running';
+    }
+    async close() {
+      this.state = 'closed';
     }
     async suspend() {
       this.state = 'suspended';
@@ -86,6 +90,26 @@ describe('sound in the page', () => {
     p.state.broken = false;
     p.frames(200);
     expect(p.loudest()).toBeGreaterThan(0);
+  });
+
+  it.each([44100, 48000, 96000, 192000])('plays on a sound device running at %i Hz', (rate) => {
+    p.state.deviceRate = rate;
+    p.window.dispatchEvent(new Event('keydown'));
+    p.frames(60);
+    expect(p.loudest()).toBeGreaterThan(0);
+  });
+
+  it('goes silent, and never throws, when the sound fails', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    p.audio.context.createConvolver = () => {
+      throw new Error('broken');
+    };
+    p.window.dispatchEvent(new Event('keydown'));
+    p.frames(60);
+    p.sound.menu('move');
+    p.sound.setVolumes({ music: 0.5 });
+    expect(p.loudest()).toBe(0);
+    expect(logged).toHaveBeenCalledTimes(1);
   });
 
   it('starts at volumes set before the first press', () => {

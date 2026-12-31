@@ -3,6 +3,7 @@ import type { Bank } from './bank';
 import { SoundEngine } from './engine';
 import { BankMaker } from './player';
 import { changeVolumes, DEFAULT_VOLUMES, type Sound, type SoundScene, type Volumes } from './sound';
+import { RATE } from './synth';
 
 /** How often to try again when sound will not start. */
 const RETRY_MS = 1000;
@@ -20,6 +21,8 @@ export class WebSound implements Sound {
   private nextTry = 0;
   /** The page was hidden, so the engine does not know what is showing now. */
   private outOfDate = false;
+  /** Something in the audio went wrong, so the game goes on without it. */
+  private failed = false;
   volumes: Readonly<Volumes> = DEFAULT_VOLUMES;
 
   constructor() {
@@ -35,9 +38,12 @@ export class WebSound implements Sound {
   }
 
   private open(): void {
+    if (this.failed) return;
     if (!this.ctx && typeof AudioContext !== 'undefined') {
       try {
-        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        // At the rate the sounds are made. The browser converts the result for the sound device,
+        // which often runs at another. The room's echo refuses a rate that differs from its context.
+        this.ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: RATE });
       } catch {
         // No sound device. The game plays on in silence, and `update` tries again.
         return;
@@ -49,7 +55,7 @@ export class WebSound implements Sound {
   /** Frames stop while the page is hidden, so the sound must too. */
   private wakeOrSleep(): void {
     const { ctx } = this;
-    if (!ctx) return;
+    if (!ctx || this.failed) return;
     if (document.hidden) ctx.suspend().catch(() => {});
     else if (ctx.state !== 'running') ctx.resume().catch(() => {});
   }
@@ -61,18 +67,34 @@ export class WebSound implements Sound {
 
   setVolumes(change: Partial<Volumes>): void {
     this.volumes = changeVolumes(this.volumes, change);
-    this.engine?.setVolumes(this.volumes);
+    this.attempt(() => this.engine?.setVolumes(this.volumes));
   }
 
   handle(events: readonly GameEvent[]): void {
-    if (events.length > 0) this.live?.handle(events);
+    if (events.length > 0) this.attempt(() => this.live?.handle(events));
   }
 
   menu(action: 'move' | 'accept' | 'back'): void {
-    this.live?.menu(action);
+    this.attempt(() => this.live?.menu(action));
   }
 
   update(scene: SoundScene): void {
+    this.attempt(() => this.follow(scene));
+  }
+
+  /** The game must never stop because of its sound. */
+  private attempt(work: () => void): void {
+    if (this.failed) return;
+    try {
+      work();
+    } catch (error) {
+      this.failed = true;
+      console.error('Sound is off, because it failed.', error);
+      this.ctx?.close().catch(() => {});
+    }
+  }
+
+  private follow(scene: SoundScene): void {
     this.bank ??= this.maker.work(4);
     if (this.ctx && this.bank && !this.engine)
       this.engine = new SoundEngine(this.ctx, this.bank, this.volumes);

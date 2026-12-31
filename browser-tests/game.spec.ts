@@ -57,6 +57,16 @@ test('a match starts and every rider lays a wall', async ({ game }) => {
     expect(await game.coverage(p.glass), p.name).toBeGreaterThan(before[i]! + 0.0005);
 });
 
+test('the first press opens the sound and the menus carry on', async ({ game }) => {
+  // The sounds are ready by now, so this press starts the sound at once.
+  await game.page.keyboard.press('ArrowDown');
+  await game.advance(0.1);
+  const moved = await game.picture();
+  await game.page.keyboard.press('ArrowUp');
+  await game.advance(0.1);
+  expect(await game.picture()).not.toBe(moved);
+});
+
 test('steering changes the ride', async ({ game }) => {
   await game.startMatch(4);
   await game.advance(0.5);

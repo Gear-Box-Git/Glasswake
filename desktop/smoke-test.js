@@ -155,6 +155,10 @@ check(
 );
 const before = await first.shot('1-start');
 await first.run(NOTE_KEYS);
+// Most PCs run sound at 48000 Hz. The test machine has no sound card, so say so for it.
+await first.run(`window.AudioContext = class extends AudioContext {
+  constructor(options) { super({ sampleRate: 48000, ...options }); }
+}; true`);
 await first.press('Enter', 'Enter', 13); // Play
 await sleep(1000);
 const setup = await first.shot('2-setup');

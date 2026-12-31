@@ -15,6 +15,12 @@ export class Game {
         seed = (seed * 16807) % 2147483647;
         return seed / 2147483647;
       };
+      // Most PCs run sound at 48000 Hz, but a test machine without a sound card may not.
+      window.AudioContext = class extends AudioContext {
+        constructor(options?: AudioContextOptions) {
+          super({ sampleRate: 48000, ...options });
+        }
+      };
       let now = 0;
       let waiting: FrameRequestCallback[] = [];
       performance.now = () => now;

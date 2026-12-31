@@ -88,6 +88,20 @@ class FakeNode {
   }
 }
 
+/** Like a real one, it refuses a sound made at any rate but the context's own. */
+class FakeConvolver extends FakeNode {
+  private sound: AudioBuffer | null = null;
+
+  get buffer(): AudioBuffer | null {
+    return this.sound;
+  }
+
+  set buffer(sound: AudioBuffer | null) {
+    if (sound && sound.sampleRate !== this.audio.sampleRate) throw new Error('NotSupportedError');
+    this.sound = sound;
+  }
+}
+
 class FakeSource extends FakeNode {
   buffer: AudioBuffer | null = null;
   loop = false;
@@ -108,6 +122,7 @@ class FakeSource extends FakeNode {
 
 export class FakeAudio {
   now = 0;
+  sampleRate = 44100;
   readonly sources = new Set<FakeSource>();
   readonly speakers: FakeNode = new FakeNode(this);
 
@@ -131,7 +146,7 @@ export class FakeAudio {
       createStereoPanner: node,
       createDelay: node,
       createBiquadFilter: node,
-      createConvolver: node,
+      createConvolver: () => new FakeConvolver(audio),
       createWaveShaper: node,
       createDynamicsCompressor: node,
     };

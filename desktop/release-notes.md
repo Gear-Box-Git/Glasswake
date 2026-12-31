@@ -9,6 +9,10 @@ Nothing is installed, and the game does not use the internet.
 
 **Windows may say "Windows protected your PC".** It does that for games without a paid signing certificate. Choose **More info**, then **Run anyway**. `SHA256SUMS.txt` lets you check that a download is complete and unchanged.
 
+## Fixed since 1.0.0
+
+On many PCs the game froze in the menus after the first click or key press. It no longer does.
+
 ## Not tried yet
 
 Every release is started and played into a match by a test on Windows. Nobody has yet tried these by hand:
